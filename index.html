@@ -232,7 +232,7 @@
     const SEOUL_WEEKDAY = new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",weekday:"short"});
     const WELFARE_POINTS = {2026:{granted:395060,used:395060},2027:{expected:"1분기"}};
     const LIVING_EXPENSE = {budget:800000,cycles:{[BILLING_CYCLE]:{
-      adjustment:-21150, adjustedOn:"11.28", entries:[
+      balanceOffset:21150, entries:[
         {date:"11.12",memo:"테슬라 전기충전",amount:14057,category:"교통·차량"},
         {date:"11.13",memo:"철도(구포-오송)",amount:30500,category:"교통·차량"},
         {date:"11.13",memo:"철도(오송-구포)",amount:44900,category:"교통·차량"},
@@ -241,7 +241,7 @@
         {date:"11.15",memo:"어린이 내복·장난감",amount:27900,category:"육아"},
         {date:"11.15",memo:"생활 소모품",amount:14000,category:"생활용품"},
         {date:"11.15",memo:"커피",amount:20200,category:"식비"},
-        {date:"11.17",memo:"토스페이",amount:1100},
+        {date:"11.17",memo:"토스페이",amount:1100,category:"기타"},
         {date:"11.17",memo:"딸기·블루베리",amount:20000,category:"식비"},
         {date:"11.17",memo:"테슬라 전기충전",amount:11945,category:"교통·차량"},
         {date:"11.17",memo:"택시",amount:20000,category:"교통·차량"},
@@ -252,7 +252,7 @@
         {date:"11.22",memo:"어린이 로션",amount:20520,category:"육아"},
         {date:"11.23",memo:"기저귀",amount:65960,category:"육아"},
         {date:"11.23",memo:"휴대폰 요금 A",amount:27750,category:"통신"},
-        {date:"11.24",memo:"혼합 구매",amount:21140},
+        {date:"11.24",memo:"혼합 구매",amount:21140,category:"기타"},
         {date:"11.25",memo:"휴대폰 요금 B",amount:14800,category:"통신"},
         {date:"11.26",memo:"테슬라 전기충전",amount:9325,category:"교통·차량"},
         {date:"11.28",memo:"축의금",amount:100000,category:"기부·경조사"},
@@ -441,8 +441,8 @@
       var opening=Math.max(0,Number(ledger?.openingUsed)||0);
       var entries=(ledger?.entries||[]).filter(item=>Number.isFinite(item.amount)&&item.amount>0);
       var itemized=entries.reduce((sum,item)=>sum+item.amount,0);
-      var adjustment=Number(ledger?.adjustment)||0;
-      return {recorded:!!ledger,opening,entries,itemized,adjustment,adjustedOn:ledger?.adjustedOn,used:opening+itemized+adjustment};
+      var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
+      return {recorded:!!ledger,opening,entries,itemized,used,balance:LIVING_EXPENSE.budget-used+balanceOffset};
     }
     function cardAmount(card,cycle=activeCycle){
       if(card.id==="living") return livingLedger(cycle).used;
@@ -536,12 +536,12 @@
       var host=document.getElementById("summary"); host.replaceChildren();
       var mine=CARDS.filter(function(card){return !["hyundai_mom","kbank","living"].includes(card.id);}).reduce(function(sum,card){return sum+cardAmount(card);},0);
       var mom=cardAmount(CARDS.find(function(card){return card.id==="hyundai_mom";}));
-      var living=cardAmount(CARDS.find(function(card){return card.id==="living";}));
+      var living=livingLedger(activeCycle);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
       host.append(summaryCard(billingLabel(activeCycle)+" 전체 카드값",signedWon(mine+mom),"반영된 이용내역 합계","total"));
       host.append(summaryCard("내 카드",signedWon(mine),"신한 · 네이버 · 현대 MM · 삼성",""));
-      host.append(summaryCard("생활비 잔액",signedWon(LIVING_EXPENSE.budget-living),"사용: "+signedWon(living)+" · 80만원 기준",""));
+      host.append(summaryCard("생활비 잔액",signedWon(living.balance),"소비: "+signedWon(living.used)+" · 월 예산 80만원",""));
       host.append(summaryCard("내 용돈 잔액",signedWon(400000-pocket),"사용: "+signedWon(pocket)+" · 40만원 기준","pocket"));
       var answer=make("button","summary-card answer"+(count?"":" clear")); answer.type="button";
       answer.append(make("span","summary-label","답변 필요"),make("strong","summary-value",count+"건"),make("small","summary-note",count?"확인하기":"확인 완료"));
@@ -590,7 +590,6 @@
         var livingList=make("ul","transactions");
         if(ledger.opening) livingList.append(makeLivingExpenseRow("이전","이전에 등록한 사용 합계",ledger.opening));
         ledger.entries.forEach(function(entry){livingList.append(makeLivingExpenseRow(entry.date,entry.memo,entry.amount));});
-        if(ledger.adjustment) livingList.append(makeLivingExpenseRow(ledger.adjustedOn,"잔액 대조 차이 · 원인 미확인",ledger.adjustment));
         wrap.append(livingList,make("p","detail-title","앞으로 알려주시는 날짜·금액·메모를 지출로 추가합니다. 차지비 주유는 테슬라 전기충전으로 정리합니다."));
         return wrap;
       }
@@ -641,7 +640,7 @@
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardAmount(card), value=make("span","card-value"); value.append(make("strong","",signedWon(amount)));
         var note=card.note||card.point||"";
-        if(card.id==="living") note="잔액 "+signedWon(LIVING_EXPENSE.budget-amount)+" · 80만원 기준";
+        if(card.id==="living") note="잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원";
         var spend=card.id==="naver"?naverBenefitSpend():card.performance?cardPurchaseAmount(card.id,month):0;
         if(card.id==="naver") note="실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=Number(month.slice(5))+"월 "+card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
@@ -784,7 +783,7 @@
     function renderLivingAnalysis(){
       var host=document.getElementById("living-analysis"), budget=LIVING_EXPENSE.budget;
       var table=make("table","living-table"), head=make("thead"), names=make("tr"), body=make("tbody");
-      ["결제월","등록 사용액","잔액"].forEach(function(name){
+      ["결제월","생활비 소비","계좌 잔액"].forEach(function(name){
         var cell=make("th","",name); cell.scope="col"; names.append(cell);
       });
       head.append(names); table.append(make("caption","","결제월별 생활비 · 월 "+won(budget)+" 예산"),head,body);
@@ -792,7 +791,7 @@
       cycles.forEach(function(cycle){
         var ledger=livingLedger(cycle), row=make("tr",cycle===activeCycle?"selected-cycle":"");
         var label=make("th","",cycle.slice(0,4)+"년 "+Number(cycle.slice(5,7))+"월"); label.scope="row";
-        var amount=make("td","",ledger.recorded?won(ledger.used):"미등록"), remaining=budget-ledger.used;
+        var amount=make("td","",ledger.recorded?won(ledger.used):"미등록");
         if(ledger.recorded){
           var percent=ledger.used/budget*100;
           amount.append(livingMeter(percent),make("small","","예산의 "+Math.round(percent)+"%"));
@@ -802,18 +801,19 @@
             amount.append(make("small","",change===0?"전월 등록액과 동일":"전월 대비 "+won(change)+(change>0?" 증가":" 감소")));
           }
         }
-        row.append(label,amount,make("td",remaining<0?"over-budget":"",ledger.recorded?(remaining<0?won(remaining)+" 초과":won(remaining)):"—"));
+        row.append(label,amount,make("td",ledger.balance<0?"over-budget":"",ledger.recorded?signedWon(ledger.balance):"—"));
         body.append(row);
       });
       var selected=livingLedger(activeCycle);
-      host.replaceChildren(table,make("h3","detail-title",billingLabel(activeCycle)+" 결제분 · 항목별 사용액"));
+      host.replaceChildren(table,make("p","detail-title","저축·정산 등은 소비 집계에서 제외하고 계좌 잔액에만 반영합니다."),
+        make("h3","detail-title",billingLabel(activeCycle)+" 결제분 · 항목별 사용액"));
       if(!selected.entries.length){
         host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 결제월에 등록된 생활비 내역이 없습니다."));
         return;
       }
       var byCategory=new Map(), list=make("ul","living-category");
       for(var item of selected.entries){
-        var category=normalizeText(item.category,40)||"미분류";
+        var category=normalizeText(item.category,40)||"기타";
         byCategory.set(category,(byCategory.get(category)||0)+item.amount);
       }
       [...byCategory].sort((a,b)=>b[1]-a[1]).forEach(function([category,amount]){
@@ -823,7 +823,6 @@
       });
       host.append(list);
       if(selected.opening) host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 위 월 합계에만 포함됩니다."));
-      if(selected.adjustment) host.append(make("p","detail-title","세부 합계 "+won(selected.itemized)+" · 잔액 대조 차이 "+signedWon(selected.adjustment)+"은 월 합계에만 반영했습니다."));
     }
     function renderBillingView(event){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
