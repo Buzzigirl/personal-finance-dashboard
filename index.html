@@ -576,7 +576,7 @@
       if(card.id==="shinhan"){
         var snapshot=(records.transactions||{})["shinhan-statement-"+cycle];
         if(snapshot?.status==="pending"&&Number.isFinite(snapshot.amount)){
-          wrap.append(make("p","detail-title","신한카드 앱 결제예정 "+won(snapshot.amount)+" · "+snapshot.date+" 기준 · 대조 중"));
+          wrap.append(make("p","detail-title","신한카드 앱 결제예정 "+won(snapshot.amount)+" · "+snapshot.date+" 확인 기준"));
         }
         Object.entries(WELFARE_POINTS).forEach(function(entry){
           var year=entry[0], data=entry[1], point=make("div","point");
