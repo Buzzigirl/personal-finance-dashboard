@@ -285,7 +285,7 @@
       {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:170000,label:"관리 목표"}},
       {id:"naver",company:"현대카드",name:"네이버카드 Edition 1",icon:"naver",performance:{target:300000}},
       {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
-      {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,icon:"mm-mom",note:"전액 정산"},
+      {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,statementConfirmed:true,icon:"mm-mom",note:"전액 정산"},
       {id:"samsung",company:"삼성카드",name:"테슬라 할부 카드",amount:764987,icon:"samsung",installment:{paid:8,total:60},note:"2026.4~2031.3"},
       {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"후불교통 · 월별 기록",excludeFromBill:true},
       {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true}
@@ -310,6 +310,21 @@
       "hyundai-mom-20261120-aia3":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험(보험료 3)",amount:25813,billingCycle:BILLING_CYCLE,includedInBase:true},
       "hyundai-mom-20261114-hospital":{cardId:"hyundai_mom",date:"11.14",merchant:"청주성모병원(의료비)",amount:513000,billingCycle:BILLING_CYCLE,includedInBase:true},
       "hyundai-mom-20261114-toys":{cardId:"hyundai_mom",date:"11.14",merchant:"토이저러스 서청주점",amount:109000,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-204000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:204000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-17000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:17000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-13000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:13000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-11800":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:11800,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261113-13100":{cardId:"hyundai_mom",date:"11.13",merchant:"가맹점명 확인 필요",amount:13100,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-103600":{cardId:"hyundai_mom",date:"11.07",merchant:"티머니 시외버스",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-30000":{cardId:"hyundai_mom",date:"11.07",merchant:"가맹점명 확인 필요",amount:30000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-10000":{cardId:"hyundai_mom",date:"11.07",merchant:"가맹점명 확인 필요",amount:10000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261106-103600":{cardId:"hyundai_mom",date:"11.06",merchant:"티머니 시외버스",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261104-18900":{cardId:"hyundai_mom",date:"11.04",merchant:"쿠팡",amount:18900,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261031-52000":{cardId:"hyundai_mom",date:"10.31",merchant:"가맹점명 확인 필요",amount:52000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261031-11300":{cardId:"hyundai_mom",date:"10.31",merchant:"가맹점명 확인 필요",amount:11300,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-22000":{cardId:"hyundai_mom",date:"10.30",merchant:"쿠팡",amount:22000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-1000":{cardId:"hyundai_mom",date:"10.30",merchant:"티머니 고속버스",amount:1000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-700":{cardId:"hyundai_mom",date:"10.30",merchant:"고속버스",amount:700,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
       "samsung-202611-installment":{cardId:"samsung",date:"11월",merchant:"테슬라 오토카드할부",amount:764987,billingCycle:BILLING_CYCLE,includedInBase:true},
       "kbank-202610-transit":{cardId:"kbank",date:"10월",merchant:"후불교통(10월 이용분)",amount:34000,recordType:"scheduled_debit",paymentDate:"2026-11-16",includedInBase:true},
       "kbank-20261116-refund":{cardId:"kbank",date:"11.16",merchant:"K-패스 환급(10월 이용분)",amount:-10940,recordType:"cashback",paymentDate:"2026-11-16",includedInBase:true,credit:true}
@@ -508,7 +523,7 @@
     }
     function unresolved(){
       var view=transactionView();
-      var transactions=Object.entries(view.visible).filter(function([key,item]){ return (item.questionRequired&&!item.resolved)||needsDetailReview(key,item); });
+      var transactions=Object.entries(view.visible).filter(function([key,item]){ return billedAmount(item)!==0&&((item.questionRequired&&!item.resolved)||needsDetailReview(key,item)); });
       transactions.push(...view.unmatched.map(([key,item])=>[key,Object.assign({recordKind:"cancel-review"},item)]));
       var messages=Object.entries(records.messages||{}).filter(function(entry){return entry[1].status==="needs_info";}).map(function(entry){
         return ["message:"+entry[0],Object.assign({recordKind:"message"},entry[1])];
@@ -574,8 +589,13 @@
     }
     function detailsFor(card,cycle=activeCycle){
       var wrap=make("div","detail");
-      var items=billingItems(card.id,cycle);
+      var items=billingItems(card.id,cycle).filter(item=>billedAmount(item)!==0);
       wrap.append(make("p","detail-title",billingPeriod(card.id,cycle)));
+      if(card.statementConfirmed&&cycle===BILLING_CYCLE){
+        var itemized=items.filter(affectsCardTotal).reduce((total,item)=>total+billedAmount(item),0);
+        var difference=itemized-card.amount;
+        wrap.append(make("p","detail-title",difference===0?"확정 명세서와 상세 합계 일치":"확정 명세서 대비 상세 합계 "+won(difference)+(difference>0?" 초과":" 부족")));
+      }
       if(card.id==="shinhan"){
         Object.entries(WELFARE_POINTS).forEach(function(entry){
           var year=entry[0], data=entry[1], point=make("div","point");
@@ -701,7 +721,7 @@
       }
       for(var [key,tx] of Object.entries(reconcileTransactions(records.transactions||{}).visible)){
         var card=RECENT_CARD_NAMES[tx.cardId];
-        if(!card||!Number.isFinite(tx.amount)||(!tx.receivedAt&&!isSmsRecord(key,tx))) continue;
+        if(!card||!Number.isFinite(tx.amount)||billedAmount(tx)===0||(!tx.receivedAt&&!isSmsRecord(key,tx))) continue;
         var transitDebit=tx.cardId==="kbank"&&tx.recordType==="scheduled_debit";
         if(!transitDebit&&((tx.recordType&&tx.recordType!=="transaction")||tx.status==="cancelled"||!affectsCardTotal(tx))) continue;
         var content=expenseMemo(tx.detail);
