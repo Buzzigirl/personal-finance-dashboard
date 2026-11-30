@@ -279,7 +279,7 @@
       living:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/07/90/ce/0790cea0-274a-332b-7ec2-1d0595de00d6/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/128x128bb.jpg"
     };
     const CARDS = [
-      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:103900,icon:"shinhan",performance:{current:103900,target:170000,label:"관리 목표"}},
+      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:170000,label:"관리 목표"}},
       {id:"naver",company:"현대카드",name:"네이버카드 Edition 1",icon:"naver",performance:{target:300000}},
       {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
       {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,icon:"mm-mom",note:"전액 정산"},
@@ -297,7 +297,6 @@
       "history-202611-naver":{cardId:"naver",recordType:"statement",status:"confirmed",amount:446791,billingCycle:"2026-11-10"},
       "history-202611-mom":{cardId:"hyundai_mom",recordType:"statement",status:"confirmed",amount:3650476,billingCycle:"2026-11-10"},
       "shinhan-20261123-22000":{cardId:"shinhan",date:"11.23",merchant:"교촌치킨(식사)",amount:22000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "shinhan-20261122-33900":{cardId:"shinhan",date:"11.22",merchant:"KTX(서울역-구포역)",amount:33900,billingCycle:BILLING_CYCLE,includedInBase:true},
       "shinhan-20261121-48000":{cardId:"shinhan",date:"11.21",merchant:"스팀게임(에이스컴뱃8)",amount:48000,billingCycle:BILLING_CYCLE,includedInBase:true},
       "hyundai-mine-20261123-15500":{cardId:"hyundai_mine",recordType:"transaction",status:"approved",date:"11.23",merchant:"네이버페이",detail:"탄산치약(일본)",amount:15500,billingCycle:BILLING_CYCLE,includedInBase:false,questionRequired:false,resolved:true,owner:"mine",ownerResolved:true},
       "hyundai-mine-20261117-183000":{cardId:"hyundai_mine",date:"11.17",merchant:"삼대도매횟집(식사)",amount:183000,billingCycle:BILLING_CYCLE,includedInBase:true},
@@ -380,7 +379,7 @@
     }
     function billingLabel(cycle){return Number(cycle.slice(5,7))+"월 10일";}
     function itemCycle(item){
-      if(item.billingCycle) return item.billingCycle;
+      if(item.statementCycle||item.billingCycle) return item.statementCycle||item.billingCycle;
       if(item.cardId==="kbank") return item.paymentDate?item.paymentDate.slice(0,7)+"-10":item.includedInBase?BILLING_CYCLE:null;
       return null;
     }
@@ -444,6 +443,9 @@
       var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
       return {recorded:!!ledger,opening,entries,itemized,used,balance:LIVING_EXPENSE.budget-used+balanceOffset};
     }
+    function billedAmount(item){
+      return Number.isFinite(item.statementAmount)?item.statementAmount:Number(item.amount)||0;
+    }
     function cardAmount(card,cycle=activeCycle){
       if(card.id==="living") return livingLedger(cycle).used;
       var scheduledInstallment=card.id==="samsung"&&cycle>=BILLING_CYCLE&&cycle<="2031-03-10";
@@ -458,7 +460,7 @@
       }
       for(var item of items){
         var counted=card.id==="kbank"?item.recordType==="scheduled_debit":item.includedInBase!==true&&!recorded.has(item)&&affectsCardTotal(item);
-        if(counted) total+=Number(item.amount)||0;
+        if(counted) total+=billedAmount(item);
       }
       return total;
     }
@@ -562,9 +564,9 @@
       meter.style.setProperty("--meter",card.id==="naver"?"#159b70":"#2775df"); meter.append(make("i")); return meter;
     }
     function transactionRow(item){
-      var li=make("li",item.questionRequired&&!item.resolved?"pending-row":"");
+      var li=make("li",item.questionRequired&&!item.resolved?"pending-row":""), amount=billedAmount(item);
       li.append(make("time","",item.date||""),make("span","",item.detail||item.merchant||"확인 필요"),
-        make("strong",item.credit||Number(item.amount)<0?"credit":"",signedWon(Number(item.amount)||0)));
+        make("strong",item.credit||amount<0?"credit":"",signedWon(amount)));
       return li;
     }
     function detailsFor(card,cycle=activeCycle){
@@ -572,6 +574,10 @@
       var items=billingItems(card.id,cycle);
       wrap.append(make("p","detail-title",billingPeriod(card.id,cycle)));
       if(card.id==="shinhan"){
+        var snapshot=(records.transactions||{})["shinhan-statement-"+cycle];
+        if(snapshot?.status==="pending"&&Number.isFinite(snapshot.amount)){
+          wrap.append(make("p","detail-title","신한카드 앱 결제예정 "+won(snapshot.amount)+" · "+snapshot.date+" 기준 · 대조 중"));
+        }
         Object.entries(WELFARE_POINTS).forEach(function(entry){
           var year=entry[0], data=entry[1], point=make("div","point");
           if(Number(year)!==Number(SEOUL_DATE.format(new Date()).slice(0,4))) return;
