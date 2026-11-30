@@ -99,7 +99,7 @@
     .review-main { margin:0; font-size:.91rem; font-weight:700; line-height:1.4; }
     .review-question { margin:3px 0 0; color:var(--muted); font-size:.7rem; line-height:1.4; }
     .raw-message { max-height:118px; margin:7px 0 0; overflow:auto; padding:8px; border-radius:9px; background:var(--soft); color:var(--muted); font-size:.68rem; line-height:1.5; white-space:pre-wrap; }
-    .owner-buttons { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+    .owner-buttons { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:8px; }
     .owner-buttons button { min-height:34px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--muted); font-size:.73rem; }
     .owner-buttons button.selected { border-color:var(--blue); background:var(--blue-soft); color:var(--blue); font-weight:700; }
     .followup { display:none; margin-top:8px; }
@@ -352,7 +352,7 @@
         var item=entry[1];
         if(item.recordType!=="transaction") continue;
         var cancelled=item.status==="cancelled"&&usesSmsReview(entry[0],item);
-        if(cancelled) delete visible[entry[0]];
+        if(cancelled||item.excludedFromDashboard===true) delete visible[entry[0]];
         if(!cancelled&&(item.status!=="approved"||Number(item.amount)<=0||item.includedInBase===true||!affectsCardTotal(item))) continue;
         var key=matchKey(item);
         if(!key){if(cancelled) unmatched.push(entry);continue;}
@@ -677,9 +677,9 @@
           var detailSave=make("button","primary","구매내용 저장"); detailSave.type="button"; detailSave.addEventListener("click",function(){saveDetail(key,area.value);});
           box.append(area,detailSave);
         }else{
-          box.append(make("p","review-question","엄마 카드로 임시 반영했습니다. 누구의 사용인가요? 선택 즉시 반영됩니다."));
+          box.append(make("p","review-question","엄마 카드로 임시 반영했습니다. 실제 청구액이 0원이면 미반영을 선택하세요."));
           var buttons=make("div","owner-buttons");
-          [["mine","내 카드"],["mom","엄마 카드"]].forEach(function(choice){
+          [["mine","내 카드"],["mom","엄마 카드"],["excluded","미반영"]].forEach(function(choice){
             var button=make("button","",choice[1]); button.type="button";
             button.addEventListener("click",function(){chooseOwner(key,choice[0]);}); buttons.append(button);
           });
@@ -848,6 +848,11 @@
     }
     async function chooseOwner(key,owner){
       var current=effectiveTransactions()[key]; if(!current) return; var previous=records.transactions[key];
+      if(owner==="excluded"){
+        var excluded=Object.assign({},current,{excludedFromDashboard:true,resolved:true,questionRequired:false,questionType:"",updatedAt:Date.now()});
+        await persistTransaction(key,excluded,previous);
+        return;
+      }
       var needsDetail=owner==="mine";
       var updated=Object.assign({},current,{cardId:needsDetail?"hyundai_mine":"hyundai_mom",owner:owner,ownerResolved:true,resolved:!needsDetail,questionRequired:needsDetail,questionType:needsDetail?"detail":"",updatedAt:Date.now()});
       await persistTransaction(key,updated,previous);
