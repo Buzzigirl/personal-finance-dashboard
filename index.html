@@ -574,10 +574,6 @@
       var items=billingItems(card.id,cycle);
       wrap.append(make("p","detail-title",billingPeriod(card.id,cycle)));
       if(card.id==="shinhan"){
-        var snapshot=(records.transactions||{})["shinhan-statement-"+cycle];
-        if(snapshot?.status==="pending"&&Number.isFinite(snapshot.amount)){
-          wrap.append(make("p","detail-title","신한카드 앱 결제예정 "+won(snapshot.amount)+" · "+snapshot.date+" 확인 기준"));
-        }
         Object.entries(WELFARE_POINTS).forEach(function(entry){
           var year=entry[0], data=entry[1], point=make("div","point");
           if(Number(year)!==Number(SEOUL_DATE.format(new Date()).slice(0,4))) return;
