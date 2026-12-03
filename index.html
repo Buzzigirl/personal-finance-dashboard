@@ -226,6 +226,7 @@
     const DB_PATH = "finance_dashboard_2026";
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
+    const CARD_PREPAYMENTS = {"2026-12-10":{shinhan:70000}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
     const SEOUL_TIME = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -482,6 +483,11 @@
       }
       return total;
     }
+    function cardPaymentDue(card,cycle=activeCycle){
+      var amount=cardAmount(card,cycle);
+      var prepaid=CARD_PREPAYMENTS[cycle]?.[card.id];
+      return prepaid?Math.max(0,amount-prepaid):amount;
+    }
     function affectsCardTotal(item){
       return item.affectsBill!==false&&!/중[간도]\s*납[부입]|중도\s*입금/.test((item.detail||"")+" "+(item.merchant||""));
     }
@@ -554,12 +560,12 @@
     }
     function renderSummary(){
       var host=document.getElementById("summary"); host.replaceChildren();
-      var mine=CARDS.filter(function(card){return !["hyundai_mom","kbank","living"].includes(card.id);}).reduce(function(sum,card){return sum+cardAmount(card);},0);
-      var mom=cardAmount(CARDS.find(function(card){return card.id==="hyundai_mom";}));
+      var mine=CARDS.filter(function(card){return !["hyundai_mom","kbank","living"].includes(card.id);}).reduce(function(sum,card){return sum+cardPaymentDue(card);},0);
+      var mom=cardPaymentDue(CARDS.find(function(card){return card.id==="hyundai_mom";}));
       var living=livingLedger(activeCycle);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
-      host.append(summaryCard(billingLabel(activeCycle)+" 전체 카드값",signedWon(mine+mom),"반영된 이용내역 합계","total"));
+      host.append(summaryCard(billingLabel(activeCycle)+" 전체 카드값",signedWon(mine+mom),"남은 결제금액 합계","total"));
       host.append(summaryCard("내 카드",signedWon(mine),"신한 · 네이버 · 현대 MM · 삼성",""));
       host.append(summaryCard("생활비 잔액",signedWon(living.balance),"소비: "+signedWon(living.used)+" · 월 예산 80만원",""));
       host.append(summaryCard("내 용돈 잔액",signedWon(400000-pocket),"사용: "+signedWon(pocket)+" · 40만원 기준","pocket"));
@@ -663,13 +669,14 @@
       CARDS.forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
-        var amount=cardAmount(card), value=make("span","card-value"); value.append(make("strong","",signedWon(amount)));
+        var amount=cardPaymentDue(card), value=make("span","card-value"); value.append(make("strong","",signedWon(amount)));
         var note=card.note||card.point||"";
         if(card.id==="living") note="잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원";
         var spend=card.id==="naver"?naverBenefitSpend():card.performance?cardPurchaseAmount(card.id,month):0;
         if(card.id==="naver") note="실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=Number(month.slice(5))+"월 "+card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         if(card.installment) note=card.note+" · "+card.installment.paid+"/"+card.installment.total+"회";
+        if(CARD_PREPAYMENTS[activeCycle]?.[card.id]) note+=(note?" · ":"")+"즉시결제 반영";
         value.append(make("small","",note)); summary.append(logoFor(card),name,value,make("span","toggle"));
         var meter=meterFor(card,spend); if(meter) summary.append(meter);
         details.append(summary,detailsFor(card)); host.append(details);
@@ -767,7 +774,7 @@
       ],"https://www.hyundaicard.com/upload/card/20241017_%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9CMM%20%EA%B0%80%EC%9D%B4%EB%93%9C%EB%B6%81_V2.pdf","실적 추정은 달력월 이용분 기준입니다. 카드사 확정 실적은 앱에서 확인할 수 있습니다.");
       var month=SEOUL_DATE.format(new Date()).slice(0,7), mmSpend=mmBenefitSpend(month);
       var tier=mmSpend>=1000000?"100만원 기준 충족 추정":mmSpend>=500000?"50만원 기준 충족 추정":"50만원 기준 집계 중";
-      var mmBill=CARDS.filter(card=>card.id==="hyundai_mine"||card.id==="hyundai_mom").reduce((sum,card)=>sum+cardAmount(card),0);
+      var mmBill=CARDS.filter(card=>card.id==="hyundai_mine"||card.id==="hyundai_mom").reduce((sum,card)=>sum+cardPaymentDue(card),0);
       mm.querySelector(".benefit-body").prepend(
         benefitProgress(mmSpend,mmSpend>=500000?1000000:500000,Number(month.slice(5))+"월 · "+tier+" · "),
         make("p","",billingLabel(activeCycle)+" 결제 예정액 합계 "+signedWon(mmBill))
