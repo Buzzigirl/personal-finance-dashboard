@@ -34,19 +34,20 @@
     .header-sync[data-state="offline"] .sync-dot,.header-sync[data-state="error"] .sync-dot { background:var(--red); }
     .offline { display:none; margin-bottom:8px; padding:9px 10px; border-radius:10px; background:#fff0f0; color:#934343; font-size:.75rem; line-height:1.5; }
     .offline.show { display:block; }
-    .summary { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-    .summary-card { min-height:66px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); text-align:left; }
-    .summary-card.total { grid-column:1/-1; min-height:70px; border-color:#c8dbf4; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
+    .summary { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
+    .summary-card { grid-column:span 3; min-width:0; min-height:66px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); text-align:left; }
+    .summary-card.card-totals { grid-column:span 2; min-height:70px; }
+    .card-totals .summary-value { font-size:clamp(.78rem,3.65vw,1.12rem); white-space:nowrap; }
+    .summary-card.total { display:grid; grid-template-columns:minmax(0,1fr) minmax(29px,20%); align-items:center; gap:4px; border-color:#c8dbf4; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
     .summary-card.pocket { border-color:transparent; background:var(--green-soft); }
-    .summary-card.answer { border:0; background:var(--orange-soft); }
-    .summary-card.answer.clear { border:1px solid var(--line); background:var(--surface); }
+    .summary-answer { min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#9a4614; font-size:.65rem; line-height:1.15; text-align:center; }
+    .summary-answer.clear { border:1px solid var(--line); background:var(--surface); color:var(--muted); }
+    .summary-answer strong { display:block; margin-top:3px; color:var(--text); font-size:.7rem; }
     .summary-label { display:block; color:var(--muted); font-size:.76rem; font-weight:500; }
     .summary-value { display:block; margin-top:3px; font-size:1.12rem; font-weight:700; letter-spacing:-.035em; }
     .summary-note { display:block; margin-top:1px; color:var(--muted); font-size:.65rem; line-height:1.35; }
-    .total .summary-value { color:var(--blue); font-size:1.48rem; }
+    .total .summary-value { color:var(--blue); font-size:clamp(.65rem,3.1vw,1.12rem); }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
-    .answer .summary-value,.answer .summary-note { color:var(--orange); }
-    .answer.clear .summary-value,.answer.clear .summary-note { color:var(--text); }
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
     .section-head h2 { margin:0; font-size:.98rem; }
     .section-head span { color:var(--muted); font-size:.7rem; }
@@ -156,7 +157,13 @@
     .living-category li { padding:7px 4px; border-bottom:1px solid var(--line); font-size:.75rem; }
     .living-category li div { display:flex; justify-content:space-between; gap:8px; }
     @media (min-width:701px) { .app { margin-top:20px; margin-bottom:20px; overflow:hidden; border-radius:28px; box-shadow:0 24px 70px rgba(34,53,79,.16); } }
-    @media (max-width:360px) { main { padding-left:7px; padding-right:7px; } .finance-card summary { grid-template-columns:38px minmax(0,1fr) auto 18px; } .logo { width:38px; height:38px; } .summary-value { font-size:1rem; } .total .summary-value { font-size:1.32rem; } }
+    @media (max-width:360px) { main { padding-left:7px; padding-right:7px; } .finance-card summary { grid-template-columns:38px minmax(0,1fr) auto 18px; } .logo { width:38px; height:38px; } .summary-value { font-size:1rem; } }
+    @media (max-width:430px) {
+      .summary-card.card-totals { padding:7px 5px; }
+      .card-totals .summary-label { font-size:.68rem; }
+      .total .summary-value { font-size:clamp(.65rem,3.15vw,.86rem); }
+      .summary-answer { font-size:.58rem; }
+    }
     @media (max-width:390px) { .header { gap:6px; padding-left:8px; padding-right:8px; flex-wrap:wrap; } .header h1 { font-size:1rem; } .cycle-nav { gap:2px; } .header-sync { margin-left:auto; } }
   </style>
 </head>
@@ -230,6 +237,7 @@
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
     const CARD_PREPAYMENTS = {"2026-12-10":{shinhan:70000}};
+    const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
     const SEOUL_TIME = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -308,27 +316,27 @@
       "hyundai-mine-20261123-15500":{cardId:"hyundai_mine",recordType:"transaction",status:"approved",date:"11.23",merchant:"네이버페이",detail:"탄산치약(일본)",amount:15500,billingCycle:BILLING_CYCLE,includedInBase:false,questionRequired:false,resolved:true,owner:"mine",ownerResolved:true},
       "hyundai-mine-20261117-183000":{cardId:"hyundai_mine",date:"11.17",merchant:"삼대도매횟집(식사)",amount:183000,billingCycle:BILLING_CYCLE,includedInBase:true},
       "hyundai-mine-20261112-90000":{cardId:"hyundai_mine",date:"11.12",merchant:"음주측정기 구매",amount:90000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261122-17510":{cardId:"hyundai_mom",date:"11.22",merchant:"KCP-쿠팡페이(온라인 구매)",amount:17510,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia1":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험(보험료 1)",amount:30600,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia2":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험(보험료 2)",amount:22493,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia3":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험(보험료 3)",amount:25813,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-hospital":{cardId:"hyundai_mom",date:"11.14",merchant:"청주성모병원(의료비)",amount:513000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-toys":{cardId:"hyundai_mom",date:"11.14",merchant:"토이저러스 서청주점",amount:109000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-204000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:204000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-17000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:17000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-13000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:13000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-11800":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑",amount:11800,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261113-13100":{cardId:"hyundai_mom",date:"11.13",merchant:"가맹점명 확인 필요",amount:13100,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-103600":{cardId:"hyundai_mom",date:"11.07",merchant:"티머니 시외버스",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-30000":{cardId:"hyundai_mom",date:"11.07",merchant:"가맹점명 확인 필요",amount:30000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-10000":{cardId:"hyundai_mom",date:"11.07",merchant:"가맹점명 확인 필요",amount:10000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261106-103600":{cardId:"hyundai_mom",date:"11.06",merchant:"티머니 시외버스",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261104-18900":{cardId:"hyundai_mom",date:"11.04",merchant:"쿠팡",amount:18900,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261031-52000":{cardId:"hyundai_mom",date:"10.31",merchant:"가맹점명 확인 필요",amount:52000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261031-11300":{cardId:"hyundai_mom",date:"10.31",merchant:"가맹점명 확인 필요",amount:11300,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-22000":{cardId:"hyundai_mom",date:"10.30",merchant:"쿠팡",amount:22000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-1000":{cardId:"hyundai_mom",date:"10.30",merchant:"티머니 고속버스",amount:1000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-700":{cardId:"hyundai_mom",date:"10.30",merchant:"고속버스",amount:700,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261122-17510":{cardId:"hyundai_mom",date:"11.22",merchant:"KCP-쿠팡페이",amount:17510,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261120-aia1":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:30600,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261120-aia2":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:22493,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261120-aia3":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:25813,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-hospital":{cardId:"hyundai_mom",date:"11.14",merchant:"청주성모병원",amount:513000,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-toys":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 토이저러스",amount:109000,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-204000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 베네통키즈",amount:204000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-17000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 소로리",amount:17000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-13000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 제주삼대",amount:13000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261114-11800":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 금용",amount:11800,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261113-13100":{cardId:"hyundai_mom",date:"11.13",merchant:"겸하당",amount:13100,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-103600":{cardId:"hyundai_mom",date:"11.07",merchant:"티머니시외버스모바일결제",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-30000":{cardId:"hyundai_mom",date:"11.07",merchant:"CGV",amount:30000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261107-10000":{cardId:"hyundai_mom",date:"11.07",merchant:"CGV",amount:10000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261106-103600":{cardId:"hyundai_mom",date:"11.06",merchant:"티머니시외버스모바일결제",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261104-18900":{cardId:"hyundai_mom",date:"11.04",merchant:"나이스-쿠팡",amount:18900,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261031-52000":{cardId:"hyundai_mom",date:"10.31",merchant:"도가네매운탕",amount:52000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261031-11300":{cardId:"hyundai_mom",date:"10.31",merchant:"바나프레소청주금천점",amount:11300,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-22000":{cardId:"hyundai_mom",date:"10.30",merchant:"나이스-쿠팡",amount:22000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-1000":{cardId:"hyundai_mom",date:"10.30",merchant:"티머니고속버스",amount:1000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
+      "hyundai-mom-20261030-700":{cardId:"hyundai_mom",date:"10.30",merchant:"전국고속버스운송사업조합",amount:700,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
       "samsung-202611-installment":{cardId:"samsung",date:"11월",merchant:"테슬라 오토카드할부",amount:764987,billingCycle:BILLING_CYCLE,includedInBase:true},
       "kbank-202610-transit":{cardId:"kbank",date:"10월",merchant:"후불교통(10월 이용분)",amount:34000,recordType:"scheduled_debit",paymentDate:"2026-11-16",includedInBase:true},
       "kbank-20261116-refund":{cardId:"kbank",date:"11.16",merchant:"K-패스 환급(10월 이용분)",amount:-10940,recordType:"cashback",paymentDate:"2026-11-16",includedInBase:true,credit:true}
@@ -489,7 +497,8 @@
     function cardPaymentDue(card,cycle=activeCycle){
       var amount=cardAmount(card,cycle);
       var prepaid=CARD_PREPAYMENTS[cycle]?.[card.id];
-      return prepaid?Math.max(0,amount-prepaid):amount;
+      var credit=CARD_STATEMENT_CREDITS[cycle]?.[card.id];
+      return prepaid||credit?Math.max(0,amount-(prepaid||0)-(credit||0)):amount;
     }
     function affectsCardTotal(item){
       return item.affectsBill!==false&&!/중[간도]\s*납[부입]|중도\s*입금/.test((item.detail||"")+" "+(item.merchant||""));
@@ -563,19 +572,26 @@
     }
     function renderSummary(){
       var host=document.getElementById("summary"); host.replaceChildren();
-      var mine=CARDS.filter(function(card){return !["hyundai_mom","kbank","living"].includes(card.id);}).reduce(function(sum,card){return sum+cardPaymentDue(card);},0);
+      var mine=CARDS.filter(card=>["naver","hyundai_mine"].includes(card.id)).reduce((sum,card)=>sum+cardPaymentDue(card),0);
       var mom=cardPaymentDue(CARDS.find(function(card){return card.id==="hyundai_mom";}));
       var living=livingLedger(activeCycle);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
-      host.append(summaryCard(billingLabel(activeCycle)+" 전체 카드값",signedWon(mine+mom),"남은 결제금액 합계","total"));
-      host.append(summaryCard("내 카드",signedWon(mine),"신한 · 네이버 · 현대 MM · 삼성",""));
-      host.append(summaryCard("생활비 잔액",signedWon(living.balance),"소비: "+signedWon(living.used)+" · 월 예산 80만원",""));
-      host.append(summaryCard("내 용돈 잔액",signedWon(400000-pocket),"사용: "+signedWon(pocket)+" · 40만원 기준","pocket"));
-      var answer=make("button","summary-card answer"+(count?"":" clear")); answer.type="button";
-      answer.append(make("span","summary-label","답변 필요"),make("strong","summary-value",count+"건"),make("small","summary-note",count?"확인하기":"확인 완료"));
+      var total=summaryCard("현대카드 총액",signedWon(mine+mom),"","card-totals total");
+      var totalText=make("div");
+      totalText.append(...total.children);
+      var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
+      answer.setAttribute("aria-controls","review-section");
+      answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
       answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
-      host.append(answer);
+      total.append(totalText,answer);
+      host.append(
+        total,
+        summaryCard("내 카드",signedWon(mine),"네이버 · 현대 MM","card-totals"),
+        summaryCard("엄마 카드",signedWon(mom),"현대 MM","card-totals"),
+        summaryCard("내 용돈 잔액",signedWon(400000-pocket),"사용: "+signedWon(pocket)+" · 40만원 기준","pocket"),
+        summaryCard("생활비 잔액",signedWon(living.balance),"소비: "+signedWon(living.used)+" · 월 예산 80만원","")
+      );
     }
     function logoFor(card){
       var logo=make("span","logo "+(card.icon.indexOf("mm-")===0?card.icon:""));
@@ -604,6 +620,10 @@
         var itemized=items.filter(affectsCardTotal).reduce((total,item)=>total+billedAmount(item),0);
         var difference=itemized-card.amount;
         wrap.append(make("p","detail-title",difference===0?"확정 명세서와 상세 합계 일치":"확정 명세서 대비 상세 합계 "+won(difference)+(difference>0?" 초과":" 부족")));
+      }
+      var credit=CARD_STATEMENT_CREDITS[cycle]?.[card.id];
+      if(credit){
+        wrap.append(make("p","detail-title","이용내역 합계 "+won(cardAmount(card,cycle))+" · 예수금 "+signedWon(-credit)+" · 납부액 "+won(cardPaymentDue(card,cycle))));
       }
       if(card.id==="shinhan"){
         Object.entries(WELFARE_POINTS).forEach(function(entry){
