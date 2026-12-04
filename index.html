@@ -38,15 +38,15 @@
     .summary-card { grid-column:span 3; min-width:0; min-height:66px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); text-align:left; }
     .summary-card.card-totals { grid-column:span 2; min-height:70px; }
     .card-totals .summary-value { font-size:clamp(.78rem,3.65vw,1.12rem); white-space:nowrap; }
-    .summary-card.total { display:grid; grid-template-columns:minmax(0,1fr) minmax(29px,20%); align-items:center; gap:4px; border-color:#c8dbf4; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
-    .summary-card.pocket { border-color:transparent; background:var(--green-soft); }
-    .summary-answer { min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#9a4614; font-size:.65rem; line-height:1.15; text-align:center; }
+    .summary-card.total { border-color:#c8dbf4; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
+    .summary-card.pocket { grid-column:span 5; border-color:transparent; background:var(--green-soft); }
+    .summary-answer { align-self:center; justify-self:end; width:100%; max-width:88px; min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#9a4614; font-size:.65rem; line-height:1.15; text-align:center; }
     .summary-answer.clear { border:1px solid var(--line); background:var(--surface); color:var(--muted); }
     .summary-answer strong { display:block; margin-top:3px; color:var(--text); font-size:.7rem; }
     .summary-label { display:block; color:var(--muted); font-size:.76rem; font-weight:500; }
     .summary-value { display:block; margin-top:3px; font-size:1.12rem; font-weight:700; letter-spacing:-.035em; }
     .summary-note { display:block; margin-top:1px; color:var(--muted); font-size:.65rem; line-height:1.35; }
-    .total .summary-value { color:var(--blue); font-size:clamp(.65rem,3.1vw,1.12rem); }
+    .total .summary-value { color:var(--blue); }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
     .section-head h2 { margin:0; font-size:.98rem; }
@@ -161,8 +161,6 @@
     @media (max-width:430px) {
       .summary-card.card-totals { padding:7px 5px; }
       .card-totals .summary-label { font-size:.68rem; }
-      .total .summary-value { font-size:clamp(.65rem,3.15vw,.86rem); }
-      .summary-answer { font-size:.58rem; }
     }
     @media (max-width:390px) { .header { gap:6px; padding-left:8px; padding-right:8px; flex-wrap:wrap; } .header h1 { font-size:1rem; } .cycle-nav { gap:2px; } .header-sync { margin-left:auto; } }
   </style>
@@ -410,7 +408,7 @@
     function billingLabel(cycle){return Number(cycle.slice(5,7))+"월 10일";}
     function itemCycle(item){
       if(item.statementCycle||item.billingCycle) return item.statementCycle||item.billingCycle;
-      if(item.cardId==="kbank") return item.paymentDate?item.paymentDate.slice(0,7)+"-10":item.includedInBase?BILLING_CYCLE:null;
+      if(item.cardId==="kbank") return item.paymentDate?shiftMonth(item.paymentDate.slice(0,7),1)+"-10":item.includedInBase?BILLING_CYCLE:null;
       return null;
     }
     function billingItems(cardId,cycle){
@@ -422,7 +420,7 @@
     }
     function billingPeriod(cardId,cycle){
       if(cardId==="living") return "월 800,000원 기준 · 중도입금·상쇄를 제외하고 지출만 누적";
-      if(cardId==="kbank") return "후불교통 출금·환급 월 기준";
+      if(cardId==="kbank") return "명세서 전월 출금·환급 기준";
       if(cardId==="samsung") return "테슬라 할부 · 명세서 결제월 기준";
       var month=cycle.slice(0,7), cutoff=cardId==="shinhan"?26:28;
       return "이용기간 "+shiftMonth(month,-2)+"-"+(cutoff+1)+" ~ "+shiftMonth(month,-1)+"-"+cutoff;
@@ -510,13 +508,17 @@
         return sum+(Number(item.amount)||0);
       },0);
     }
+    function netTransitAmount(items){
+      return items.filter(item=>["scheduled_debit","cashback"].includes(item.recordType))
+        .reduce((total,item)=>total+billedAmount(item),0);
+    }
     function pocketAmount(cycle){
-      return CARDS.filter(card=>["shinhan","hyundai_mine","kbank"].includes(card.id))
+      var cardSpend=CARDS.filter(card=>["shinhan","hyundai_mine"].includes(card.id))
         .reduce((total,card)=>total+cardAmount(card,cycle),0);
+      return cardSpend+netTransitAmount(billingItems("kbank",cycle));
     }
     function signedWon(value){return (value<0?"−":"")+won(value);}
-    function naverBenefitSpend(){
-      var month=SEOUL_DATE.format(new Date()).slice(0,7);
+    function naverBenefitSpend(month){
       var total=month===BASE_MONTH?NAVER_RECORDED_TOTAL+NAVER_PREPAID_BENEFIT_SPEND-NAVER_EXCLUDED_BENEFIT_SPEND:0;
       Object.values(effectiveTransactions()).forEach(function(item){
         if(item.cardId!=="naver"||item.includedInBase===true||transactionMonth(item)!==month||(item.recordType&&item.recordType!=="transaction")||item.affectsBenefit===false) return;
@@ -574,23 +576,18 @@
       var host=document.getElementById("summary"); host.replaceChildren();
       var mine=CARDS.filter(card=>["naver","hyundai_mine"].includes(card.id)).reduce((sum,card)=>sum+cardPaymentDue(card),0);
       var mom=cardPaymentDue(CARDS.find(function(card){return card.id==="hyundai_mom";}));
-      var living=livingLedger(activeCycle);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
-      var total=summaryCard("현대카드 총액",signedWon(mine+mom),"","card-totals total");
-      var totalText=make("div");
-      totalText.append(...total.children);
       var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
       answer.setAttribute("aria-controls","review-section");
       answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
       answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
-      total.append(totalText,answer);
       host.append(
-        total,
+        summaryCard("현대카드 총액",signedWon(mine+mom),"","card-totals total"),
         summaryCard("내 카드",signedWon(mine),"네이버 · 현대 MM","card-totals"),
         summaryCard("엄마 카드",signedWon(mom),"현대 MM","card-totals"),
-        summaryCard("내 용돈 잔액",signedWon(400000-pocket),"사용: "+signedWon(pocket)+" · 40만원 기준","pocket"),
-        summaryCard("생활비 잔액",signedWon(living.balance),"소비: "+signedWon(living.used)+" · 월 예산 80만원","")
+        summaryCard("내 용돈 사용금",signedWon(pocket),"신한 · 내 MM · 케이뱅크 교통비","pocket"),
+        answer
       );
     }
     function logoFor(card){
@@ -677,7 +674,7 @@
         items.push({date:cycle.slice(5,7)+"월",merchant:"테슬라 오토카드할부 (예정)",amount:card.amount});
       }
       list.append(...items.sort(sortTransactionDates).map(transactionRow));
-      if(card.id==="kbank"&&items.length){ var burden=make("li"); var net=items.reduce((sum,item)=>sum+Number(item.amount||0),0); burden.append(make("time","","부담"),make("span","","환급 반영 교통비"),make("strong","",signedWon(net))); list.append(burden); }
+      if(card.id==="kbank"&&items.length){ var burden=make("li"); var net=netTransitAmount(items); burden.append(make("time","","부담"),make("span","","환급 반영 교통비"),make("strong","",signedWon(net))); list.append(burden); }
       if(!items.length) wrap.append(make("p","detail-title","이 결제월에 저장된 내역이 없습니다."));
       wrap.append(list);
       return wrap;
@@ -705,8 +702,8 @@
         }
         var note=card.note||card.point||"";
         if(card.id==="living") note="잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원";
-        var spend=card.id==="naver"?naverBenefitSpend():card.performance?cardPurchaseAmount(card.id,month):0;
-        if(card.id==="naver") note="실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
+        var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?cardPurchaseAmount(card.id,month):0;
+        if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=Number(month.slice(5))+"월 "+card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         if(card.installment) note=card.note+" · "+card.installment.paid+"/"+card.installment.total+"회";
         value.append(make("small","",note)); summary.append(logoFor(card),name,value,make("span","toggle"));
@@ -792,13 +789,13 @@
     }
     function renderBenefits(){
       var host=document.getElementById("benefit-list"); host.replaceChildren();
-      var spend=naverBenefitSpend();
+      var naverMonth=shiftMonth(activeCycle.slice(0,7),-1), spend=naverBenefitSpend(naverMonth);
       var naver=benefitCard("네이버 현대카드 Edition 1","전월 30만원 기준","포인트 적립",[
         "네이버플러스 멤버십 자동결제 시 멤버십 이용권 제공",
         "네이버플러스 멤버십 적립 대상은 월 20만원 이용액까지 5%, 그 외 국내외 결제는 1% 적립",
         "도시가스·전기·아파트관리비·세금·공과금은 실적과 적립에서 제외"
       ],"https://www.hyundaicard.com/upload/card/T_AEI-20260309-1644-88_%EA%B8%88%EC%86%8C%EB%B2%95_%EB%84%A4%EC%9D%B4%EB%B2%84%20%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9C%20Ed1_v1.pdf","달력월 사용액을 기준으로 계산한 추정치입니다. 승인 문자에 없는 실적 제외 건은 카드사 앱에서 확인하세요.");
-      naver.querySelector(".benefit-body").prepend(benefitProgress(spend,300000,spend>=300000?"추정 실적 충족 · ":"집계 중 · ")); host.append(naver);
+      naver.querySelector(".benefit-body").prepend(benefitProgress(spend,300000,Number(naverMonth.slice(5))+"월 · "+(spend>=300000?"추정 실적 충족 · ":"집계 중 · "))); host.append(naver);
       var mm=benefitCard("현대카드 MM","내 카드·엄마 카드 합산","포인트 적립",[
         "전월 50만원 이상이면 국내외 결제 1.5% M포인트 적립, 월 적립 한도 없음",
         "전월 100만원 이상이면 온라인몰·외식·해외 10% 적립, 세 영역 합산 월 2만 M포인트 한도",
