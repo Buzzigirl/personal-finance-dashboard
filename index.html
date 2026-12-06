@@ -276,8 +276,7 @@
     const MM_STATEMENT_SPEND_NOT_ITEMIZED = {"2026-11":421400};
     let activeCycle = BILLING_CYCLE;
     let viewedCycle = null;
-    const NAVER_PREPAID_BENEFIT_SPEND = 21140;
-    const NAVER_EXCLUDED_BENEFIT_SPEND = 11620;
+    const NAVER_CONFIRMED_BENEFIT_SPEND = {"2026-11":297871};
     let records = { transactions:{}, updates:{}, messages:{} };
     let selectedItem = null;
     let firebaseReady = false;
@@ -519,10 +518,14 @@
     }
     function signedWon(value){return (value<0?"−":"")+won(value);}
     function naverBenefitSpend(month){
-      var total=month===BASE_MONTH?NAVER_RECORDED_TOTAL+NAVER_PREPAID_BENEFIT_SPEND-NAVER_EXCLUDED_BENEFIT_SPEND:0;
+      if(Object.hasOwn(NAVER_CONFIRMED_BENEFIT_SPEND,month)) return NAVER_CONFIRMED_BENEFIT_SPEND[month];
+      var total=0;
       Object.values(effectiveTransactions()).forEach(function(item){
         if(item.cardId!=="naver"||item.includedInBase===true||transactionMonth(item)!==month||(item.recordType&&item.recordType!=="transaction")||item.affectsBenefit===false) return;
-        if(/도시가스|전기요금|관리비|세금|공과금/.test((item.merchant||"")+" "+(item.detail||""))) return;
+        var description=(item.merchant||"")+" "+(item.detail||"");
+        if(/도시가스|전기\s*요금|관리비|세금|공과금/.test(description)) return;
+        var mobileBill=/휴대폰\s*요금|(?:SKT|SK텔레콤)\s*(?:\d{1,2}\s*월|자동\s*(?:납부|이체)|이동통신\s*요금)/i.test(description);
+        if(mobileBill&&!/유선|인터넷|브로드밴드/.test(description)) return;
         if(item.affectsBill!==false||item.affectsBenefit===true) total+=Number(item.amount)||0;
       });
       return Math.max(0,total);
@@ -793,9 +796,14 @@
       var naver=benefitCard("네이버 현대카드 Edition 1","전월 30만원 기준","포인트 적립",[
         "네이버플러스 멤버십 자동결제 시 멤버십 이용권 제공",
         "네이버플러스 멤버십 적립 대상은 월 20만원 이용액까지 5%, 그 외 국내외 결제는 1% 적립",
-        "도시가스·전기·아파트관리비·세금·공과금은 실적과 적립에서 제외"
-      ],"https://www.hyundaicard.com/upload/card/T_AEI-20260309-1644-88_%EA%B8%88%EC%86%8C%EB%B2%95_%EB%84%A4%EC%9D%B4%EB%B2%84%20%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9C%20Ed1_v1.pdf","달력월 사용액을 기준으로 계산한 추정치입니다. 승인 문자에 없는 실적 제외 건은 카드사 앱에서 확인하세요.");
-      naver.querySelector(".benefit-body").prepend(benefitProgress(spend,300000,Number(naverMonth.slice(5))+"월 · "+(spend>=300000?"추정 실적 충족 · ":"집계 중 · "))); host.append(naver);
+        "도시가스·전기·아파트관리비·세금·공과금은 실적과 적립에서 제외",
+        "등록된 SKT 휴대폰 요금은 실적에서 제외"
+      ],"https://www.hyundaicard.com/upload/card/T_AEI-20260309-1644-88_%EA%B8%88%EC%86%8C%EB%B2%95_%EB%84%A4%EC%9D%B4%EB%B2%84%20%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9C%20Ed1_v1.pdf","카드사 앱으로 확인한 달은 확정 실적을, 그 외에는 달력월 이용액 기준 추정치를 표시합니다.");
+      var naverStatus=spend>=300000?"추정 실적 충족":"집계 중";
+      if(Object.hasOwn(NAVER_CONFIRMED_BENEFIT_SPEND,naverMonth)){
+        naverStatus=spend>=300000?"확정 · 실적 충족":"확정 · "+won(300000-spend)+" 부족";
+      }
+      naver.querySelector(".benefit-body").prepend(benefitProgress(spend,300000,Number(naverMonth.slice(5))+"월 · "+naverStatus+" · ")); host.append(naver);
       var mm=benefitCard("현대카드 MM","내 카드·엄마 카드 합산","포인트 적립",[
         "전월 50만원 이상이면 국내외 결제 1.5% M포인트 적립, 월 적립 한도 없음",
         "전월 100만원 이상이면 온라인몰·외식·해외 10% 적립, 세 영역 합산 월 2만 M포인트 한도",
