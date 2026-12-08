@@ -381,15 +381,18 @@
         if(cancelled||item.excludedFromDashboard===true) delete visible[entry[0]];
         if(!cancelled&&(item.status!=="approved"||Number(item.amount)<=0||item.includedInBase===true||!affectsCardTotal(item))) continue;
         var key=matchKey(item);
-        if(!key){if(cancelled) unmatched.push(entry);continue;}
+        if(!key){if(cancelled&&!item.cancellationReviewed) unmatched.push(entry);continue;}
         var map=cancelled?cancellations:approvals;
         if(!map.has(key)) map.set(key,[]);
         map.get(key).push(entry);
       }
       for(var [key,cancelledEntries] of cancellations){
         var original=approvals.get(key)||[];
-        if(cancelledEntries.length===1&&original.length===1) delete visible[original[0][0]];
-        else unmatched.push(...cancelledEntries);
+        if(cancelledEntries.length===1&&original.length===1){
+          delete visible[original[0][0]];
+        }else if(original.some(([_,item])=>item.excludedFromDashboard!==true)||original.length<cancelledEntries.length){
+          unmatched.push(...cancelledEntries.filter(([_,item])=>!item.cancellationReviewed));
+        }
       }
       return {visible,unmatched};
     }
@@ -731,8 +734,10 @@
         var merchant=String(item.merchant||"확인 필요").replace("(구매내용 확인 필요)","");
         box.append(make("h3","review-main",(item.date||"")+" · "+merchant+" · "+won(item.amount)));
         if(item.recordKind==="cancel-review"){
-          box.append(make("p","review-question","취소 문자 · 원승인을 하나로 확정할 수 없어 확인이 필요합니다."));
-          host.append(box); return;
+          box.append(make("p","review-question","원래 결제를 자동으로 찾지 못했습니다. 합계를 바꿀 필요가 없으면 확인을 완료할 수 있습니다."));
+          var acknowledge=make("button","primary","추가 반영 없이 확인"); acknowledge.type="button";
+          acknowledge.addEventListener("click",function(){confirmCancellationReview(key,acknowledge);});
+          box.append(acknowledge); host.append(box); return;
         }
         if(item.questionType==="detail"||(item.ownerResolved&&item.owner==="mine")||needsDetailReview(key,item)){
           box.append(make("p","review-question","무엇에 쓴 금액인가요?"));
@@ -910,6 +915,17 @@
       if(firebaseReady&&firebaseApi){
         try{await firebaseApi.set(firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+key),updated);}
         catch(error){if(previous) records.transactions[key]=previous; else delete records.transactions[key]; renderAll(); alert("저장하지 못했습니다. 연결 상태를 확인해주세요.");}
+      }
+    }
+    async function confirmCancellationReview(key,button){
+      if(!firebaseReady||!firebaseApi){alert("온라인 연결 후 다시 시도해주세요.");return;}
+      if(!transactionView().unmatched.some(([id])=>id===key)) return;
+      button.disabled=true;
+      try{
+        await firebaseApi.update(firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+key),{cancellationReviewed:true});
+      }catch(error){
+        button.disabled=false;
+        alert("확인 상태를 저장하지 못했습니다. 다시 시도해주세요.");
       }
     }
     async function chooseOwner(key,owner){
