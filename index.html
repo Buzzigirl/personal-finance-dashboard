@@ -234,7 +234,10 @@
     const DB_PATH = "finance_dashboard_2026";
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
-    const CARD_PREPAYMENTS = {"2026-12-10":{shinhan:70000}};
+    const CARD_PREPAYMENTS = {
+      "2026-12-10":{shinhan:70000},
+      "2027-01-10":{naver:80070}
+    };
     const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
