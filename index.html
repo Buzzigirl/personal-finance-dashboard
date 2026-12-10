@@ -169,7 +169,7 @@
   <div class="app">
     <header class="header">
       <nav class="cycle-nav" aria-label="결제월 이동">
-        <button id="previous-cycle" type="button" aria-label="이번 결제월로 돌아가기" disabled>‹</button>
+        <button id="previous-cycle" type="button" aria-label="이전 결제월 보기" disabled>‹</button>
         <h1 aria-live="polite">12월 10일 명세서</h1>
         <button id="next-cycle" type="button" aria-label="다음 결제월 보기">›</button>
       </nav>
@@ -407,6 +407,12 @@
       var cycle=shiftMonth(day.slice(0,7),Number(day.slice(8))>=BILLING_VIEW_SWITCH_DAY?1:0)+"-10";
       return cycle<BILLING_CYCLE?BILLING_CYCLE:cycle;
     }
+    function billingCycleBounds(current){
+      var cycles=Object.values(effectiveTransactions()).map(itemCycle)
+        .concat(Object.keys(LIVING_EXPENSE.cycles),current,shiftMonth(current.slice(0,7),1)+"-10")
+        .filter(cycle=>/^\d{4}-(0[1-9]|1[0-2])-10$/.test(cycle||"")).sort();
+      return {first:cycles[0],last:cycles[cycles.length-1]};
+    }
     function billingLabel(cycle){return Number(cycle.slice(5,7))+"월 10일";}
     function itemCycle(item){
       if(item.statementCycle||item.billingCycle) return item.statementCycle||item.billingCycle;
@@ -476,8 +482,20 @@
     function billedAmount(item){
       return Number.isFinite(item.statementAmount)?item.statementAmount:Number(item.amount)||0;
     }
+    function archivedStatement(cardId,cycle){
+      if(cycle>=BILLING_CYCLE) return null;
+      return Object.values(effectiveTransactions()).find(item=>item.cardId===cardId&&itemCycle(item)===cycle&&
+        item.recordType==="statement"&&item.status==="confirmed"&&Number.isFinite(item.amount))||null;
+    }
+    function hasBillingAmount(cardId,cycle){
+      if(cycle>=BILLING_CYCLE) return true;
+      if(cardId==="living") return livingLedger(cycle).recorded;
+      return !!archivedStatement(cardId,cycle)||billingItems(cardId,cycle).length>0;
+    }
     function cardAmount(card,cycle=activeCycle){
       if(card.id==="living") return livingLedger(cycle).used;
+      var statement=archivedStatement(card.id,cycle);
+      if(statement) return statement.amount;
       var scheduledInstallment=card.id==="samsung"&&cycle>=BILLING_CYCLE&&cycle<="2031-03-10";
       var total=cycle===BILLING_CYCLE||scheduledInstallment?card.amount:0;
       var items=billingItems(card.id,cycle);
@@ -560,11 +578,11 @@
       var date=new Date(timestamp);
       return SEOUL_DATE.format(date).slice(5).replace("-",".")+".("+SEOUL_WEEKDAY.format(date)+") "+SEOUL_TIME.format(date);
     }
-    function renderHeader(event,current){
+    function renderHeader(event,bounds){
       document.title=billingLabel(activeCycle)+" 명세서";
       document.querySelector(".header h1").textContent=document.title;
-      document.getElementById("previous-cycle").disabled=activeCycle===current;
-      document.getElementById("next-cycle").disabled=activeCycle!==current;
+      document.getElementById("previous-cycle").disabled=activeCycle<=bounds.first;
+      document.getElementById("next-cycle").disabled=activeCycle>=bounds.last;
       var box=document.getElementById("sync-status");
       var stamp=event?syncStamp(event.at):"";
       var labels={connecting:"연결 중",online:"동기화",offline:"오프라인",error:"동기화 오류"};
@@ -581,6 +599,10 @@
     function renderSummary(){
       var host=document.getElementById("summary"); host.replaceChildren();
       var mine=CARDS.filter(card=>["naver","hyundai_mine"].includes(card.id)).reduce((sum,card)=>sum+cardPaymentDue(card),0);
+      var hasMine=["naver","hyundai_mine"].some(id=>hasBillingAmount(id,activeCycle));
+      var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
+      var hasPocket=["shinhan","hyundai_mine","kbank"].some(id=>hasBillingAmount(id,activeCycle));
+      var archived=activeCycle<BILLING_CYCLE;
       var mom=cardPaymentDue(CARDS.find(function(card){return card.id==="hyundai_mom";}));
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
@@ -589,10 +611,10 @@
       answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
       answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
       host.append(
-        summaryCard("현대카드 총액",signedWon(mine+mom),"","card-totals total"),
-        summaryCard("내 카드",signedWon(mine),"네이버 · 현대 MM","card-totals"),
-        summaryCard("엄마 카드",signedWon(mom),"현대 MM","card-totals"),
-        summaryCard("내 용돈 사용금",signedWon(pocket),"신한 · 내 MM · 케이뱅크 교통비","pocket"),
+        summaryCard("현대카드 총액",hasMine||hasMom?signedWon(mine+mom):"—",archived?"등록된 금액 합계":"","card-totals total"),
+        summaryCard("내 카드",hasMine?signedWon(mine):"—",archived?"등록된 금액만":"네이버 · 현대 MM","card-totals"),
+        summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
+        summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":"신한 · 내 MM · 케이뱅크 교통비","pocket"),
         answer
       );
     }
@@ -650,7 +672,9 @@
         wrap.append(livingList,make("p","detail-title","앞으로 알려주시는 날짜·금액·메모를 지출로 추가합니다. 차지비 주유는 테슬라 전기충전으로 정리합니다."));
         return wrap;
       }
-      if(card.id==="naver"){
+      var statement=archivedStatement(card.id,cycle);
+      if(statement) wrap.append(make("p","detail-title","확정 명세서 "+won(statement.amount)));
+      if(card.id==="naver"&&cycle>=BILLING_CYCLE){
         var checks=make("ul","checks");
         var checkMonth=shiftMonth(cycle.slice(0,7),-1), fixedItems=new Set();
         FIXED_EXPENSES.forEach(function(row){
@@ -696,7 +720,7 @@
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardPaymentDue(card), value=make("span","card-value");
-        var due=make("strong","",signedWon(amount));
+        var due=make("strong","",hasBillingAmount(card.id,activeCycle)?signedWon(amount):"—");
         var prepaid=CARD_PREPAYMENTS[activeCycle]?.[card.id];
         if(prepaid){
           var payment=make("span","card-payment"), paid=make("span","card-payment-paid");
@@ -707,7 +731,7 @@
           value.append(due);
         }
         var note=card.note||card.point||"";
-        if(card.id==="living") note="잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원";
+        if(card.id==="living") note=livingLedger(activeCycle).recorded||activeCycle>=BILLING_CYCLE?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
         var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?cardPurchaseAmount(card.id,month):0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=Number(month.slice(5))+"월 "+card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
@@ -897,13 +921,18 @@
     }
     function renderBillingView(event){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
-      if(viewedCycle&&viewedCycle<=current) viewedCycle=null;
+      var bounds=billingCycleBounds(current);
       activeCycle=viewedCycle||current;
-      renderHeader(event,current); renderList(); renderSummary(); renderBenefits(); renderLivingAnalysis();
+      if(activeCycle<bounds.first) activeCycle=bounds.first;
+      if(activeCycle>bounds.last) activeCycle=bounds.last;
+      renderHeader(event,bounds); renderList(); renderSummary(); renderBenefits(); renderLivingAnalysis();
     }
-    function chooseBillingView(next){
+    function chooseBillingView(offset){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
-      viewedCycle=next?shiftMonth(current.slice(0,7),1)+"-10":null;
+      var bounds=billingCycleBounds(current);
+      var next=shiftMonth(activeCycle.slice(0,7),offset)+"-10";
+      if(next<bounds.first||next>bounds.last) return;
+      viewedCycle=next===current?null:next;
       renderBillingView(latestReference());
     }
     function renderAll(){
@@ -961,8 +990,8 @@
         await firebaseApi.update(firebaseApi.ref(firebaseApi.database,DB_PATH+"/messages/"+messageKey),{status:"processed",updatedAt:Date.now()});
       }catch(error){alert("분석 요청을 저장하지 못했습니다. 연결 상태를 확인해주세요.");}
     }
-    document.getElementById("previous-cycle").addEventListener("click",()=>chooseBillingView(false));
-    document.getElementById("next-cycle").addEventListener("click",()=>chooseBillingView(true));
+    document.getElementById("previous-cycle").addEventListener("click",()=>chooseBillingView(-1));
+    document.getElementById("next-cycle").addEventListener("click",()=>chooseBillingView(1));
     document.addEventListener("toggle",function(event){
       var current=event.target; if(!(current instanceof HTMLDetailsElement)||!current.open) return;
       document.querySelectorAll("details[open]").forEach(function(details){if(details!==current&&!details.contains(current)) details.open=false;});
