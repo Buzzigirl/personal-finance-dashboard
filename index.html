@@ -47,6 +47,9 @@
     .summary-value { display:block; margin-top:3px; font-size:1.12rem; font-weight:700; letter-spacing:-.035em; }
     .summary-note { display:block; margin-top:1px; color:var(--muted); font-size:.65rem; line-height:1.35; }
     .total .summary-value { color:var(--blue); }
+    .bank-totals { display:grid; gap:5px; margin-top:5px; }
+    .bank-totals div { min-width:0; }
+    .bank-totals div:last-child { border-top:1px solid #c8dbf4; padding-top:4px; }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
     .section-head h2 { margin:0; font-size:.98rem; }
@@ -83,6 +86,23 @@
     .point small { grid-column:1/-1; }
     .transactions,.checks { margin:0; padding:0; list-style:none; }
     .transactions li { min-height:42px; display:grid; grid-template-columns:47px minmax(0,1fr) auto; align-items:center; gap:7px; border-top:1px solid var(--line); }
+    .transactions li.editable-row,.checks li.editable-row { grid-template-columns: var(--row-start) minmax(0,1fr) auto auto; }
+    .transactions li { --row-start:47px; }
+    .checks li { --row-start:18px; }
+    .item-edit { min-height:32px; padding:1px 6px; border:1px solid var(--line); border-radius:6px; color:var(--blue); background:var(--surface); font-size:.68rem; white-space:nowrap; }
+    .item-edit:disabled { opacity:.5; cursor:default; }
+    .row-money { text-align:right; }
+    .row-money small { display:block; color:var(--muted); font-size:.64rem; white-space:nowrap; }
+    .row-money .card-payment { gap:4px; }
+    .entry-editor { width:min(420px,calc(100% - 24px)); padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--text); }
+    .entry-editor::backdrop { background:rgba(20,32,51,.42); }
+    .entry-editor h2 { margin:0 0 12px; font-size:1rem; }
+    .entry-editor label { display:block; margin:9px 0; font-size:.84rem; }
+    .entry-editor input:not([type="checkbox"]) { display:block; width:100%; margin-top:4px; padding:8px; border:1px solid var(--line); border-radius:7px; font:inherit; }
+    .entry-editor output { display:block; color:var(--red); font-size:.8rem; }
+    .editor-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+    .editor-actions button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:7px; background:var(--surface); }
+    .editor-actions [type="submit"] { background:var(--blue); color:#fff; }
     .transactions li:first-child,.checks li:first-child { border-top:0; }
     .transactions time,.transactions span { color:var(--muted); font-size:.72rem; line-height:1.4; }
     .transactions strong { font-size:.72rem; white-space:nowrap; }
@@ -220,6 +240,22 @@
       <details class="update-box" id="asset-section"><summary><span><h2>자산</h2><small>추후 구현</small></span><span class="toggle" aria-hidden="true"></span></summary></details>
       </section>
     </main>
+    <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
+      <form id="entry-edit-form">
+        <h2 id="entry-editor-title">내역 편집</h2>
+        <label>내역<input name="memo" maxlength="120" required></label>
+        <label>금액 (원)<input name="amount" type="number" step="1" required></label>
+        <div id="entry-payment-fields">
+          <label><input name="paid" type="checkbox"> 즉시결제 완료</label>
+          <label>즉시결제일<input name="paidOn" type="date"></label>
+        </div>
+        <output id="entry-edit-error" aria-live="polite"></output>
+        <div class="editor-actions">
+          <button id="entry-edit-cancel" type="button">닫기</button>
+          <button type="submit">저장</button>
+        </div>
+      </form>
+    </dialog>
   </div>
   <script>
     const firebaseConfig = {
@@ -234,10 +270,6 @@
     const DB_PATH = "finance_dashboard_2026";
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
-    const CARD_PREPAYMENTS = {
-      "2026-12-10":{shinhan:70000},
-      "2027-01-10":{naver:80070}
-    };
     const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -284,6 +316,7 @@
     let selectedItem = null;
     let firebaseReady = false;
     let firebaseApi = null;
+    let editingEntry = null;
     let syncState = "connecting";
 
     const ICONS = {
@@ -294,11 +327,11 @@
       living:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/07/90/ce/0790cea0-274a-332b-7ec2-1d0595de00d6/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/128x128bb.jpg"
     };
     const CARDS = [
-      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:170000,label:"이용실적"}},
       {id:"naver",company:"현대카드",name:"네이버카드 Edition 1",icon:"naver",performance:{target:300000}},
-      {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
       {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,statementConfirmed:true,icon:"mm-mom",note:"전액 정산"},
       {id:"samsung",company:"삼성카드",name:"테슬라 할부 카드",amount:764987,icon:"samsung",installment:{paid:8,total:60},note:"2026.4~2031.3"},
+      {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
+      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:170000,label:"이용실적"}},
       {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"후불교통 · 월별 기록",excludeFromBill:true},
       {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true}
     ];
@@ -311,8 +344,8 @@
       "history-202610-mom":{cardId:"hyundai_mom",recordType:"statement",status:"confirmed",amount:1226276,billingCycle:"2026-10-10"},
       "history-202611-naver":{cardId:"naver",recordType:"statement",status:"confirmed",amount:446791,billingCycle:"2026-11-10"},
       "history-202611-mom":{cardId:"hyundai_mom",recordType:"statement",status:"confirmed",amount:3650476,billingCycle:"2026-11-10"},
-      "shinhan-20261123-22000":{cardId:"shinhan",date:"11.23",merchant:"교촌치킨(식사)",amount:22000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "shinhan-20261121-48000":{cardId:"shinhan",date:"11.21",merchant:"스팀게임(에이스컴뱃8)",amount:48000,billingCycle:BILLING_CYCLE,includedInBase:true},
+      "shinhan-20261123-22000":{cardId:"shinhan",date:"11.23",merchant:"교촌치킨(식사)",amount:22000,billingCycle:BILLING_CYCLE,includedInBase:true,paidImmediately:true},
+      "shinhan-20261121-48000":{cardId:"shinhan",date:"11.21",merchant:"스팀게임(에이스컴뱃8)",amount:48000,billingCycle:BILLING_CYCLE,includedInBase:true,paidImmediately:true},
       "hyundai-mine-20261123-15500":{cardId:"hyundai_mine",recordType:"transaction",status:"approved",date:"11.23",merchant:"네이버페이",detail:"탄산치약(일본)",amount:15500,billingCycle:BILLING_CYCLE,includedInBase:false,questionRequired:false,resolved:true,owner:"mine",ownerResolved:true},
       "hyundai-mine-20261117-183000":{cardId:"hyundai_mine",date:"11.17",merchant:"삼대도매횟집(식사)",amount:183000,billingCycle:BILLING_CYCLE,includedInBase:true},
       "hyundai-mine-20261112-90000":{cardId:"hyundai_mine",date:"11.12",merchant:"음주측정기 구매",amount:90000,billingCycle:BILLING_CYCLE,includedInBase:true},
@@ -399,7 +432,10 @@
       }
       return {visible,unmatched};
     }
-    function transactionView(){ return reconcileTransactions(Object.assign({},DEFAULT_TRANSACTIONS,records.transactions||{})); }
+    function transactionView(){
+      var live=Object.fromEntries(Object.entries(records.transactions||{}).filter(([,row])=>!row.ledgerKind));
+      return reconcileTransactions(Object.assign({},DEFAULT_TRANSACTIONS,live));
+    }
     function effectiveTransactions(){ return transactionView().visible; }
     function month2(value){ return String(value).padStart(2,"0"); }
     function shiftMonth(month,offset){
@@ -423,7 +459,9 @@
       return null;
     }
     function billingItems(cardId,cycle){
-      var items=Object.values(effectiveTransactions()).filter(item=>item.cardId===cardId&&itemCycle(item)===cycle&&item.recordType!=="statement");
+      var items=Object.entries(effectiveTransactions())
+        .filter(([,item])=>item.cardId===cardId&&itemCycle(item)===cycle&&item.recordType!=="statement")
+        .map(([key,item])=>Object.assign({key:key},item));
       if(cardId==="kbank"){
         return items.filter(item=>!item.includedInBase||!items.some(other=>!other.includedInBase&&other.recordType===item.recordType));
       }
@@ -460,6 +498,11 @@
       var matches=FIXED_EXPENSES.filter(row=>matchesFixedExpense(row,item));
       return matches.length===1?matches[0].label:"";
     }
+    function editableLedgerRow(key,kind,item){
+      var saved=records.transactions[key];
+      var base=Object.assign({recordType:"transaction",status:"approved",questionRequired:false,resolved:true,ledgerKind:kind},item);
+      return Object.assign(base,saved?.ledgerKind===kind?saved:{},{key:key});
+    }
     function fixedPayment(row,month,cycle,items,used){
       var days=row.day.split("~").map(Number);
       function dayDistance(item){
@@ -470,20 +513,43 @@
         if(used.has(item)||item.affectsBill===false||transactionMonth(item)!==month||item.status==="cancelled"||Number(item.amount)<=0) return false;
         return matchesFixedExpense(row,item);
       }).sort(function(a,b){return dayDistance(a)-dayDistance(b);})[0];
-      if(live){used.add(live);return {checked:true,date:live.date,amount:live.amount};}
-      if(cycle===BILLING_CYCLE&&row.paid) return {checked:true,date:row.paid,amount:row.amount};
+      if(live){used.add(live);return {checked:true,date:live.date,amount:billedAmount(live),item:live};}
+      if(cycle===BILLING_CYCLE&&row.paid){
+        var item=editableLedgerRow("naver-fixed-"+cycle+"-"+row.id,"fixed",{
+          cardId:"naver",billingCycle:cycle,date:row.paid,merchant:row.label,amount:row.amount
+        });
+        return {checked:true,date:row.paid,amount:billedAmount(item),item:item};
+      }
       return {checked:false,date:month.slice(5)+"."+row.day,amount:row.variableAmount?null:row.amount};
     }
     function livingLedger(cycle){
       var ledger=LIVING_EXPENSE.cycles[cycle];
       var opening=Math.max(0,Number(ledger?.openingUsed)||0);
-      var entries=(ledger?.entries||[]).filter(item=>Number.isFinite(item.amount)&&item.amount>0);
-      var itemized=entries.reduce((sum,item)=>sum+item.amount,0);
+      var entries=(ledger?.entries||[]).map(function(item,index){
+        var row=editableLedgerRow("living-"+cycle+"-"+index,"living",{
+          cardId:"living",billingCycle:cycle,date:item.date,merchant:item.memo,amount:item.amount
+        });
+        return Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
+      }).filter(item=>billedAmount(item)>0);
+      var itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
       return {recorded:!!ledger,opening,entries,itemized,used,balance:LIVING_EXPENSE.budget-used+balanceOffset};
     }
     function billedAmount(item){
+      if(Number.isFinite(item.editedAmount)) return item.editedAmount;
       return Number.isFinite(item.statementAmount)?item.statementAmount:Number(item.amount)||0;
+    }
+    function purchaseAmount(item){
+      return Number.isFinite(item.editedAmount)?item.editedAmount:Number(item.amount)||0;
+    }
+    function amountCorrection(item){
+      return Number.isFinite(item?.editedAmount)?item.editedAmount-(item.statementAmount??item.amount):0;
+    }
+    function scheduledSamsungRow(card,cycle){
+      if(card.id!=="samsung"||cycle<=BILLING_CYCLE||cycle>"2031-03-10") return null;
+      return editableLedgerRow("samsung-installment-"+cycle,"installment",{
+        cardId:card.id,billingCycle:cycle,date:cycle.slice(5,7)+"월",merchant:"테슬라 오토카드할부 (예정)",amount:card.amount
+      });
     }
     function archivedStatement(cardId,cycle){
       if(cycle>=BILLING_CYCLE) return null;
@@ -499,25 +565,40 @@
       if(card.id==="living") return livingLedger(cycle).used;
       var statement=archivedStatement(card.id,cycle);
       if(statement) return statement.amount;
-      var scheduledInstallment=card.id==="samsung"&&cycle>=BILLING_CYCLE&&cycle<="2031-03-10";
-      var total=cycle===BILLING_CYCLE||scheduledInstallment?card.amount:0;
+      var scheduledInstallment=scheduledSamsungRow(card,cycle);
+      var total=cycle===BILLING_CYCLE?card.amount:scheduledInstallment?billedAmount(scheduledInstallment):0;
       var items=billingItems(card.id,cycle);
       var recorded=new Set();
       if(card.id==="naver"&&cycle===BILLING_CYCLE){
         total=NAVER_RECORDED_TOTAL;
         NAVER_RECORDED_EXPENSES.forEach(function(row){
-          fixedPayment(row,BASE_MONTH,cycle,items.filter(item=>item.date===row.paid&&Number(item.amount)===row.amount&&affectsCardTotal(item)),recorded);
+          var state=fixedPayment(row,BASE_MONTH,cycle,items.filter(item=>item.date===row.paid&&Number(item.amount)===row.amount&&affectsCardTotal(item)),recorded);
+          total+=amountCorrection(state.item);
         });
       }
       for(var item of items){
         var counted=card.id==="kbank"?item.recordType==="scheduled_debit":item.includedInBase!==true&&!recorded.has(item)&&affectsCardTotal(item);
         if(counted) total+=billedAmount(item);
+        else if(cycle===BILLING_CYCLE&&item.includedInBase===true&&!recorded.has(item)&&card.id!=="kbank"&&affectsCardTotal(item)) total+=amountCorrection(item);
       }
       return total;
     }
+    function cardPaymentRows(card,cycle){
+      var items=billingItems(card.id,cycle);
+      if(card.id==="naver"&&cycle===BILLING_CYCLE){
+        var used=new Set();
+        NAVER_RECORDED_EXPENSES.forEach(function(row){
+          var state=fixedPayment(row,BASE_MONTH,cycle,items,used);
+          if(state.item?.ledgerKind==="fixed") items.push(state.item);
+        });
+      }
+      var installment=scheduledSamsungRow(card,cycle);
+      if(installment) items.push(installment);
+      return items.filter(item=>item.paidImmediately===true&&affectsCardTotal(item)&&billedAmount(item)>0);
+    }
     function cardPaymentDue(card,cycle=activeCycle){
       var amount=cardAmount(card,cycle);
-      var prepaid=CARD_PREPAYMENTS[cycle]?.[card.id];
+      var prepaid=cardPaymentRows(card,cycle).reduce((total,item)=>total+billedAmount(item),0);
       var credit=CARD_STATEMENT_CREDITS[cycle]?.[card.id];
       return prepaid||credit?Math.max(0,amount-(prepaid||0)-(credit||0)):amount;
     }
@@ -528,7 +609,7 @@
       return Object.values(effectiveTransactions()).reduce(function(sum,item){
         if(item.cardId!==cardId||transactionMonth(item)!==month||!affectsCardTotal(item)||item.affectsBenefit===false) return sum;
         if(item.recordType&&item.recordType!=="transaction") return sum;
-        return sum+(Number(item.amount)||0);
+        return sum+purchaseAmount(item);
       },0);
     }
     function netTransitAmount(items){
@@ -550,7 +631,7 @@
         if(/도시가스|전기\s*요금|관리비|세금|공과금/.test(description)) return;
         var mobileBill=/휴대폰\s*요금|(?:SKT|SK텔레콤)\s*(?:\d{1,2}\s*월|자동\s*(?:납부|이체)|이동통신\s*요금)/i.test(description);
         if(mobileBill&&!/유선|인터넷|브로드밴드/.test(description)) return;
-        if(item.affectsBill!==false||item.affectsBenefit===true) total+=Number(item.amount)||0;
+        if(item.affectsBill!==false||item.affectsBenefit===true) total+=purchaseAmount(item);
       });
       return Math.max(0,total);
     }
@@ -560,7 +641,7 @@
         if(item.recordType&&item.recordType!=="transaction") return total;
         if(item.affectsBill===false&&item.affectsBenefit!==true) return total;
         if(/카드론|현금서비스|연회비|수수료|공과금|상하수도|상품권|선불.*충전/.test(item.merchant||"")) return total;
-        return total+(Number(item.amount)||0);
+        return total+purchaseAmount(item);
       },MM_STATEMENT_SPEND_NOT_ITEMIZED[month]||0));
     }
     function needsDetailReview(key,item){
@@ -606,7 +687,19 @@
       var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
       var hasPocket=["shinhan","hyundai_mine","kbank"].some(id=>hasBillingAmount(id,activeCycle));
       var archived=activeCycle<BILLING_CYCLE;
-      var mom=cardPaymentDue(CARDS.find(function(card){return card.id==="hyundai_mom";}));
+      var mom=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mom"));
+      var samsung=cardPaymentDue(CARDS.find(card=>card.id==="samsung"));
+      var hasSamsung=hasBillingAmount("samsung",activeCycle);
+      var total=summaryCard("현대카드 총액",hasMine||hasMom?signedWon(mine+mom):"—",archived?"등록된 금액 합계":"","card-totals total");
+      var bank=make("div","bank-totals");
+      [["삼성카드 총액",hasSamsung?signedWon(samsung):"—"],
+        ["국민은행 출금 합계",hasSamsung&&(hasMine||hasMom)?signedWon(mine+mom+samsung):"—"]
+      ].forEach(function([label,amount]){
+        var row=make("div");
+        row.append(make("span","summary-label",label),make("strong","summary-value",amount));
+        bank.append(row);
+      });
+      total.append(bank);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
       var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
@@ -614,7 +707,7 @@
       answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
       answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
       host.append(
-        summaryCard("현대카드 총액",hasMine||hasMom?signedWon(mine+mom):"—",archived?"등록된 금액 합계":"","card-totals total"),
+        total,
         summaryCard("내 카드",hasMine?signedWon(mine):"—",archived?"등록된 금액만":"네이버 · 현대 MM","card-totals"),
         summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
         summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":"신한 · 내 MM · 케이뱅크 교통비","pocket"),
@@ -634,10 +727,34 @@
       var meter=make("span","meter"); meter.style.setProperty("--progress",Math.min(100,current/target*100)+"%");
       meter.style.setProperty("--meter",card.id==="naver"?"#159b70":"#2775df"); meter.append(make("i")); return meter;
     }
+    function paymentMoney(amount,due){
+      var row=make("span","card-payment");
+      var paid=make("s","card-payment-paid",won(amount));
+      row.append(paid,make("strong","",signedWon(due)));
+      return row;
+    }
+    function transactionMoney(item){
+      var amount=billedAmount(item), money=make("div","row-money");
+      if(item.paidImmediately===true&&amount>0){
+        money.append(paymentMoney(amount,0),make("small","","즉시결제 · "+(item.paidOn||"날짜 미확인")));
+      }else{
+        money.append(make("strong",item.credit||amount<0?"credit":"",signedWon(amount)));
+      }
+      return money;
+    }
+    function appendEditButton(row,item){
+      if(!item?.key) return;
+      row.classList.add("editable-row");
+      var button=make("button","item-edit","편집"); button.type="button";
+      button.disabled=!firebaseReady;
+      button.setAttribute("aria-label",(item.detail||item.merchant||"거래")+" 편집");
+      button.addEventListener("click",function(event){event.stopPropagation();openEntryEditor(item);});
+      row.append(button);
+    }
     function transactionRow(item){
-      var li=make("li",item.questionRequired&&!item.resolved?"pending-row":""), amount=billedAmount(item);
-      li.append(make("time","",item.date||""),make("span","",item.detail||item.merchant||"확인 필요"),
-        make("strong",item.credit||amount<0?"credit":"",signedWon(amount)));
+      var li=make("li",item.questionRequired&&!item.resolved?"pending-row":"");
+      li.append(make("time","",item.date||""),make("span","",item.detail||item.merchant||"확인 필요"),transactionMoney(item));
+      appendEditButton(li,item);
       return li;
     }
     function detailsFor(card,cycle=activeCycle){
@@ -671,7 +788,7 @@
         }
         var livingList=make("ul","transactions");
         if(ledger.opening) livingList.append(makeLivingExpenseRow("이전","이전에 등록한 사용 합계",ledger.opening));
-        ledger.entries.forEach(function(entry){livingList.append(makeLivingExpenseRow(entry.date,entry.memo,entry.amount));});
+        ledger.entries.forEach(function(entry){livingList.append(transactionRow(entry));});
         wrap.append(livingList,make("p","detail-title","앞으로 알려주시는 날짜·금액·메모를 지출로 추가합니다. 차지비 주유는 테슬라 전기충전으로 정리합니다."));
         return wrap;
       }
@@ -685,9 +802,13 @@
           var usageMonth=row.previousMonth?(currentMonth===1?12:currentMonth-1):currentMonth;
           var month=usageMonth+"월 "+(row.previousMonth?"사용분":""),paymentDate=state.date;
           var li=make("li",checked?"":"pending-row"); var input=document.createElement("input"); input.type="checkbox"; input.checked=checked; input.disabled=true;
-          var text=make("span"); text.append(document.createTextNode(row.label+" "),make("em","", "["+month.trim()+"]"));
-          var value=make("span","expense-value"); value.append(make("strong","",state.amount===null?"금액 미확정":won(state.amount)),make("small","",checked?"결제일 "+paymentDate:"결제예상일 "+paymentDate));
-          li.append(input,text,value); checks.append(li);
+          var text=make("span"); text.append(document.createTextNode((state.item?.detail||row.label)+" "),make("em","", "["+month.trim()+"]"));
+          var value=state.item?transactionMoney(state.item):make("div","row-money");
+          if(!state.item) value.append(make("strong","",state.amount===null?"금액 미확정":won(state.amount)));
+          value.append(make("small","",checked?"결제일 "+paymentDate:"결제예상일 "+paymentDate));
+          li.append(input,text,value);
+          appendEditButton(li,state.item);
+          checks.append(li);
         });
         if(checks.childElementCount) wrap.append(make("h4","detail-title","고정지출금"),checks);
         var extras=items.filter(function(item){
@@ -703,9 +824,8 @@
         return wrap;
       }
       var list=make("ul","transactions");
-      if(card.id==="samsung"&&cycle>BILLING_CYCLE&&cycle<="2031-03-10"){
-        items.push({date:cycle.slice(5,7)+"월",merchant:"테슬라 오토카드할부 (예정)",amount:card.amount});
-      }
+      var installment=scheduledSamsungRow(card,cycle);
+      if(installment) items.push(installment);
       list.append(...items.sort(sortTransactionDates).map(transactionRow));
       if(card.id==="kbank"&&items.length){ var burden=make("li"); var net=netTransitAmount(items); burden.append(make("time","","부담"),make("span","","환급 반영 교통비"),make("strong","",signedWon(net))); list.append(burden); }
       if(!items.length) wrap.append(make("p","detail-title","이 결제월에 저장된 내역이 없습니다."));
@@ -724,12 +844,14 @@
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardPaymentDue(card), value=make("span","card-value");
         var due=make("strong","",hasBillingAmount(card.id,activeCycle)?signedWon(amount):"—");
-        var prepaid=CARD_PREPAYMENTS[activeCycle]?.[card.id];
-        if(prepaid){
-          var payment=make("span","card-payment"), paid=make("span","card-payment-paid");
-          paid.append(make("s","",won(prepaid)),document.createTextNode(" (즉시결제)"));
-          payment.append(paid,due);
-          value.append(payment);
+        var paid=cardPaymentRows(card,activeCycle);
+        if(paid.length){
+          var prepaid=paid.reduce((total,item)=>total+billedAmount(item),0);
+          value.append(paymentMoney(prepaid,amount));
+          var dates=[...new Set(paid.map(item=>item.paidOn||"날짜 미확인"))].sort();
+          var paymentNote=make("small","","즉시결제 · "+dates.join(", "));
+          paymentNote.title=paymentNote.textContent;
+          value.append(paymentNote);
         }else{
           value.append(due);
         }
@@ -798,7 +920,7 @@
         var content=expenseMemo(tx.detail);
         if(!content&&tx.cardId==="naver") content=naverExpenseLabel(tx);
         var at=[tx.updatedAt,tx.createdAt,tx.receivedAt].find(value=>Number.isFinite(value)&&value>0&&value<=8640000000000000);
-        consider(at,card,tx.amount,content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요");
+        consider(at,card,billedAmount(tx),content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요");
       }
       return latest;
     }
@@ -912,7 +1034,7 @@
       var byCategory=new Map(), list=make("ul","living-category");
       for(var item of selected.entries){
         var category=normalizeText(item.category,40)||"기타";
-        byCategory.set(category,(byCategory.get(category)||0)+item.amount);
+        byCategory.set(category,(byCategory.get(category)||0)+billedAmount(item));
       }
       [...byCategory].sort((a,b)=>b[1]-a[1]).forEach(function([category,amount]){
         var row=make("li"), label=make("div"), percent=amount/selected.itemized*100;
@@ -983,6 +1105,94 @@
       var updated=Object.assign({},current,{detail:cleaned,resolved:true,questionRequired:false,questionType:"",updatedAt:Date.now()});
       await persistTransaction(key,updated,previous);
     }
+    function canPayImmediately(item){
+      return !["living","kbank"].includes(item.cardId)&&affectsCardTotal(item)&&billedAmount(item)>0;
+    }
+    function editVersion(item){
+      return JSON.stringify([item.detail||"",item.editedAmount??null,item.statementAmount??null,
+        item.paidImmediately===true,item.paidOn||"",item.excludedFromDashboard===true,item.status||""]);
+    }
+    function syncPaymentDate(){
+      var entry=editingEntry, form=document.getElementById("entry-edit-form");
+      var date=form.elements.paidOn;
+      date.disabled=!form.elements.paid.checked;
+      date.required=!date.disabled&&entry?.paidImmediately!==true;
+    }
+    function openEntryEditor(item){
+      editingEntry=item;
+      var form=document.getElementById("entry-edit-form");
+      var fields=form.elements;
+      fields.memo.value=item.detail||item.merchant||"";
+      fields.amount.value=billedAmount(item);
+      var payment=canPayImmediately(item);
+      document.getElementById("entry-payment-fields").hidden=!payment;
+      fields.paid.checked=payment&&item.paidImmediately===true;
+      fields.paidOn.value=payment?(item.paidOn||""):"";
+      fields.paidOn.max=SEOUL_DATE.format(new Date());
+      syncPaymentDate();
+      document.getElementById("entry-edit-error").textContent="";
+      document.getElementById("entry-editor").showModal();
+    }
+    async function saveEntryEdit(event){
+      event.preventDefault();
+      var form=event.currentTarget, fields=form.elements;
+      var error=document.getElementById("entry-edit-error");
+      var item=editingEntry;
+      if(!item||!firebaseReady||!firebaseApi){error.textContent="연결 후 다시 시도해 주세요.";return;}
+      var memo=standardDetail(fields.memo.value,item);
+      var amount=fields.amount.valueAsNumber;
+      if(!memo||!Number.isSafeInteger(amount)||amount===0||Math.sign(amount)!==Math.sign(billedAmount(item))){
+        error.textContent="내역과 0원이 아닌 정수 금액을 입력해 주세요. 환급 금액은 음수로 입력합니다."; return;
+      }
+      var canPay=canPayImmediately(item);
+      var paid=canPay&&fields.paid.checked;
+      var date=paid?fields.paidOn.value:"";
+      if(paid&&((!date&&item.paidImmediately!==true)||(date&&date>SEOUL_DATE.format(new Date())))){
+        error.textContent="즉시결제일을 확인해 주세요."; return;
+      }
+      var submit=form.querySelector('[type="submit"]');
+      if(submit.disabled) return;
+      submit.disabled=true;
+      error.textContent="";
+      try{
+        var ref=firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+item.key);
+        var wasStored=Object.hasOwn(records.transactions,item.key);
+        var result=await firebaseApi.runTransaction(ref,function(current){
+          if(current?editVersion(current)!==editVersion(item):wasStored) return;
+          var base=Object.assign({},current||item);
+          if(!current){
+            delete base.key;
+            if(base.ledgerKind==="living"){delete base.memo; delete base.category;}
+            if(base.recordType==="statement_item"){
+              base.recordType="transaction";
+              base.affectsBenefit=false;
+            }
+          }
+          var currentName=base.detail||base.merchant;
+          if(memo!==currentName) base.detail=memo;
+          if(amount!==billedAmount(item)) base.editedAmount=amount;
+          if(canPay){
+            base.paidImmediately=paid;
+            if(date) base.paidOn=date;
+            else delete base.paidOn;
+          }
+          base.status=base.status||"approved";
+          base.recordType=base.recordType||"transaction";
+          base.updatedAt=Date.now();
+          return base;
+        },{applyLocally:false});
+        if(!result.committed){
+          error.textContent="다른 화면에서 먼저 수정했습니다. 창을 닫고 다시 열어 주세요."; return;
+        }
+        records.transactions[item.key]=result.snapshot.val();
+        document.getElementById("entry-editor").close();
+        renderAll();
+      }catch(e){
+        error.textContent="저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.";
+      }finally{
+        submit.disabled=false;
+      }
+    }
     async function queueRawMessage(messageKey,item){
       var text="새 형식 금융문자 분석 및 대시보드 반영 요청\n발신 카드사: "+String(item.source||"미확인")+"\n\n"+normalizeText(item.text,2000);
       var now=Date.now(),data={text:text,createdAt:now,updatedAt:now,status:"pending"};
@@ -993,6 +1203,10 @@
         await firebaseApi.update(firebaseApi.ref(firebaseApi.database,DB_PATH+"/messages/"+messageKey),{status:"processed",updatedAt:Date.now()});
       }catch(error){alert("분석 요청을 저장하지 못했습니다. 연결 상태를 확인해주세요.");}
     }
+    document.getElementById("entry-edit-form").addEventListener("submit",saveEntryEdit);
+    document.getElementById("entry-edit-form").elements.paid.addEventListener("change",syncPaymentDate);
+    document.getElementById("entry-edit-cancel").addEventListener("click",()=>document.getElementById("entry-editor").close());
+    document.getElementById("entry-editor").addEventListener("close",()=>{editingEntry=null;});
     document.getElementById("previous-cycle").addEventListener("click",()=>chooseBillingView(-1));
     document.getElementById("next-cycle").addEventListener("click",()=>chooseBillingView(1));
     document.addEventListener("toggle",function(event){
@@ -1011,7 +1225,7 @@
         var appModule=await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js");
         var dbModule=await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js");
         var database=dbModule.getDatabase(appModule.initializeApp(firebaseConfig));
-        firebaseApi={database:database,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove};
+        firebaseApi={database:database,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
         var dataRef=dbModule.ref(database,DB_PATH);
         dbModule.onValue(dataRef,function(snapshot){
           records={transactions:{},updates:{},messages:{}};
