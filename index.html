@@ -163,6 +163,12 @@
     .additional-box > details { margin:0; box-shadow:none; }
     .additional-box > details + details { margin-top:6px; }
     .additional-box > details > summary { min-height:44px; background:var(--soft); }
+    .insurance-policy { padding:10px 0; border-bottom:1px solid var(--line); }
+    .insurance-policy h4 { display:flex; justify-content:space-between; gap:8px; margin:0; font-size:.78rem; }
+    .insurance-policy h4 strong { white-space:nowrap; }
+    .insurance-policy p,.insurance-policy small { margin:4px 0 0; color:var(--muted); font-size:.7rem; line-height:1.5; }
+    .insurance-child { margin-top:9px; }
+    .insurance-child > summary { min-height:34px; padding:7px 0; font-size:.8rem; font-weight:700; cursor:pointer; }
     .living-analysis { padding-top:8px; }
     .living-table { width:100%; border-collapse:collapse; text-align:left; font-size:.75rem; }
     .living-table caption { text-align:left; color:var(--muted); padding:2px 4px 7px; }
@@ -221,7 +227,14 @@
       </details>
       <details class="update-box" id="insurance-section">
         <summary><span><h2>보험</h2><small>본인 · 첫째</small></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body" id="insurance-info"></div>
+        <div class="update-body">
+          <p id="insurance-period" class="detail-title"></p>
+          <div id="insurance-info"></div>
+          <details class="insurance-child">
+            <summary>첫째 보험</summary>
+            <div id="insurance-child-info"></div>
+          </details>
+        </div>
       </details>
       <details class="update-box" id="loan-section">
         <summary><span><h2>대출</h2><small>2027.01.25 실행 예정 · 월 1,604,375원 예상</small></span><span class="toggle" aria-hidden="true"></span></summary>
@@ -275,6 +288,7 @@
     const DB_PATH = "finance_dashboard_2026";
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
+    const SHINHAN_PERFORMANCE_TARGET = 500000;
     const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -336,7 +350,7 @@
       {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,statementConfirmed:true,icon:"mm-mom",note:"전액 정산"},
       {id:"samsung",company:"삼성카드",name:"테슬라 할부 카드",amount:764987,icon:"samsung",installment:{paid:8,total:60},note:"2026.4~2031.3"},
       {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
-      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:170000,label:"이용실적"}},
+      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:SHINHAN_PERFORMANCE_TARGET,label:"3개월 실적"}},
       {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"후불교통 · 월별 기록",excludeFromBill:true},
       {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true}
     ];
@@ -617,6 +631,12 @@
         return sum+purchaseAmount(item);
       },0);
     }
+    function shinhanPerformance(cycle){
+      var last=shiftMonth(cycle.slice(0,7),-1);
+      var months=[-2,-1,0].map(offset=>shiftMonth(last,offset));
+      var amounts=months.map(month=>cardPurchaseAmount("shinhan",month));
+      return {months:months,amounts:amounts,total:Math.max(0,amounts.reduce((sum,amount)=>sum+amount,0))};
+    }
     function netTransitAmount(items){
       return items.filter(item=>["scheduled_debit","cashback"].includes(item.recordType))
         .reduce((total,item)=>total+billedAmount(item),0);
@@ -877,9 +897,9 @@
         }
         var note=card.note||card.point||"";
         if(card.id==="living") note=livingLedger(activeCycle).recorded||activeCycle>=BILLING_CYCLE?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
-        var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?cardPurchaseAmount(card.id,month):0;
+        var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
-        else if(card.performance) note=Number(month.slice(5))+"월 "+card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
+        else if(card.performance) note=card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         if(card.installment) note=card.note+" · "+card.installment.paid+"/"+card.installment.total+"회";
         value.append(make("small","",note)); summary.append(logoFor(card),name,value,make("span","toggle"));
         var meter=meterFor(card,spend); if(meter) summary.append(meter);
@@ -991,7 +1011,7 @@
         make("p","",billingLabel(activeCycle)+" 결제 예정액 합계 "+signedWon(mmBill))
       );
       host.append(mm);
-      var lady=benefitCard("국방전자 Lady카드","신한카드 · 전월 30만원 기준","결제 할인",[
+      var lady=benefitCard("국방전자 Lady카드","최근 3개월 · 관리 목표 50만원","결제 할인",[
         "아웃백 20% 현장할인 · 전월 30만원 이상 · 연 4회 · 건당 20만원 결제액까지 · 중복할인 제외",
         "복지포인트는 일시불에서 우선 사용하며 매년 11월 30일까지 사용 가능",
         "군 체력단련장·휴양시설 10% 할인, 기본 월 2만원 한도. 전월 70만원 이상이면 1만원 추가",
@@ -999,9 +1019,14 @@
         "인터파크 영화 본인·동반 1인 각 1,500원 할인 · 전월 30만원 이상",
         "에버랜드·롯데월드·서울랜드 본인 50%, 캐리비안베이 본인 30% 할인 · 전월 30만원 이상"
       ],"https://www.shinhancard.com/pconts/html/card/apply/credit/1192496_2207.html","달력월에 반영된 이용내역 기준입니다. 확정 실적과 주유 적립은 신한카드 앱에서 확인할 수 있습니다.");
-      var ladyMonth=shiftMonth(activeCycle.slice(0,7),-1);
-      var ladySpend=cardPurchaseAmount("shinhan",ladyMonth);
-      lady.querySelector(".benefit-body").prepend(benefitProgress(Math.max(0,ladySpend),300000,Number(ladyMonth.slice(5))+"월 집계 · "));
+      var ladySpend=shinhanPerformance(activeCycle);
+      var ladyMonths=ladySpend.months.map((month,index)=>Number(month.slice(5))+"월 "+
+        (ladySpend.amounts[index]?signedWon(ladySpend.amounts[index]):"기록 없음"));
+      var shortfall=SHINHAN_PERFORMANCE_TARGET-ladySpend.total;
+      lady.querySelector(".benefit-body").prepend(
+        benefitProgress(ladySpend.total,SHINHAN_PERFORMANCE_TARGET,shortfall>0?won(shortfall)+" 부족 · ":"관리 목표 충족 · "),
+        make("p","",ladyMonths.join(" · "))
+      );
       host.append(lady);
       host.append(benefitCard("삼성 iD SELECT ALL","현재 테슬라 할부 전용","결제 할인",[
         "아파트관리비·이동통신 또는 교육 10% 할인",
@@ -1064,48 +1089,68 @@
       host.append(list);
       if(selected.opening) host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 위 월 합계에만 포함됩니다."));
     }
+    function insurancePolicy(name,amount,notes,progress){
+      var row=make("article","insurance-policy"), title=make("h4");
+      title.append(make("span","",name),make("strong","",amount));
+      row.append(title);
+      notes.forEach(note=>row.append(make("p","",note)));
+      if(progress){
+        var meter=livingMeter(progress.paid/progress.total*100);
+        row.append(meter,make("small","",progress.label));
+      }
+      return row;
+    }
+    function driverPremiumProgress(expense,month){
+      var confirmed=new Set(Object.values(effectiveTransactions())
+        .filter(item=>item.cardId==="naver"&&item.status==="approved"&&affectsCardTotal(item)&&billedAmount(item)>0&&matchesFixedExpense(expense,item))
+        .map(transactionMonth).filter(Boolean));
+      if(expense.paid) confirmed.add(BASE_MONTH);
+      var extra=[...confirmed].filter(value=>value>"2026-04"&&value<=month&&value<="2029-06").length;
+      var paid=Math.min(60,22+extra);
+      return {paid:paid,total:60,label:"누적 확인 "+paid+"/60회 · "+Math.floor(paid/60*100)+"% (미확인 회차 제외)"};
+    }
     function renderInsurance(){
-      var host=document.getElementById("insurance-info");
-      host.replaceChildren(make("h3","detail-title",billingLabel(activeCycle)+" 명세서 · 보험료 납부"));
+      var own=document.getElementById("insurance-info"), child=document.getElementById("insurance-child-info");
       var month=shiftMonth(activeCycle.slice(0,7),-1);
-      var items=billingItems("naver",activeCycle), used=new Set(), total=0, matched=0;
-      [
-        ["child-insurance","첫째 · 현대해상 어린이보험·실손"],
-        ["indemnity","본인 · 한화손해보험"],
-        ["driver","본인 · 한화 운전자보험"]
-      ].forEach(function([id,label]){
+      var items=billingItems("naver",activeCycle), used=new Set();
+      document.getElementById("insurance-period").textContent=billingLabel(activeCycle)+" 명세서 기준";
+      function premium(id){
         var expense=FIXED_EXPENSES.find(row=>row.id===id);
         var payment=fixedPayment(expense,month,activeCycle,items,used);
-        if(payment.checked){total+=payment.amount; matched++;}
-        var note=payment.checked?"네이버 현대카드 · "+payment.date+" 납부 확인":
-          activeCycle<BILLING_CYCLE?"이 월의 납부 기록 없음":"네이버 현대카드 · "+payment.date+" 정기 결제 예정 · 확인 대기";
-        var row=make("div","point");
-        row.append(make("span","",label),make("strong","",activeCycle<BILLING_CYCLE&&!payment.checked?"—":won(payment.amount)),make("small","",note));
-        host.append(row);
-      });
-      var summary=make("div","point");
-      summary.append(make("span","","확인된 납부 합계"),make("strong","",matched?won(total):"—"));
-      host.append(summary);
-      [
-        ["본인 가입 내역",[
-          ["신한라이프 종신보험","납부액·납부일 확인 필요"],
-          ["하나로 통합보험","카드 납부 기록과 계약 연결 확인 필요"],
-          ["한화 운전자보험","위 카드 납부 내역에 연결"],
-          ["동양생명 암보험","납부액·납부일 확인 필요"],
-          ["삼성화재 개인용 자동차보험","보험료·갱신일 확인 필요"]
-        ]],
-        ["첫째 가입 내역",[
-          ["현대해상 굿앤굿 어린이보험","월 보험료 58,310원"],
-          ["현대해상 실손의료비보험","월 보험료 17,060원"]
-        ]]
-      ].forEach(function([heading,policies]){
-        host.append(make("h3","detail-title",heading));
-        policies.forEach(function([name,note]){
-          var row=make("div","point");
-          row.append(make("span","",name),make("small","",note));
-          host.append(row);
-        });
-      });
+        var note=payment.checked?"네이버 현대카드 · "+payment.date+" 결제 확인":
+          activeCycle<BILLING_CYCLE?"이 월의 카드 결제 기록 없음":"네이버 현대카드 · "+payment.date+" 결제 예정 · 확인 대기";
+        var progress={paid:payment.checked?1:0,total:1,label:payment.checked?"이달 납부 1/1회":"이달 확인 0/1회"};
+        return {expense:expense,amount:payment.amount,note:note,progress:progress};
+      }
+      var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
+      var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
+      if(month<"2024-07") remaining=60;
+      own.replaceChildren(
+        make("h3","detail-title","본인 보험"),
+        insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),[
+          medical.note, "기본 납입 종료 예정 2030년 4월 · 실손 특약은 갱신 후에도 납입",
+          "실손 특약 다음 갱신 2028.04.02"
+        ],medical.progress),
+        insurancePolicy("한화 운전자보험","월 "+won(driver.amount),[
+          driver.note, "만기 2029.07.01 · 남은 예정 "+remaining+"회 (2029년 6월까지)"
+        ],month>="2026-04"?driverPremiumProgress(driver.expense,month):driver.progress),
+        insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(215900),[
+          "직접납부 · 최근 납부일·납입 종료일 미확인"
+        ]),
+        insurancePolicy("삼성화재 자동차보험","연 "+won(1287650),[
+          "연 1회 · 납부일 미확인 · 만기 2027.03.23"
+        ]),
+        insurancePolicy("동양생명 암보험","납입 완료",[
+          "추가 납부 없음 · 보장 만기 2071.07.18"
+        ],{paid:1,total:1,label:"납입률 100%"})
+      );
+      child.replaceChildren(
+        insurancePolicy("현대해상 굿앤굿·실손","월 "+won(first.amount),[
+          first.note,
+          "굿앤굿 "+won(58310)+" · 납입 종료일 미확인",
+          "실손 "+won(17060)+" · 다음 갱신 2027.06.30"
+        ],first.progress)
+      );
     }
     function renderBillingView(event){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
