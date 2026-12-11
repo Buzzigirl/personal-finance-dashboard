@@ -47,9 +47,9 @@
     .summary-value { display:block; margin-top:3px; font-size:1.12rem; font-weight:700; letter-spacing:-.035em; }
     .summary-note { display:block; margin-top:1px; color:var(--muted); font-size:.65rem; line-height:1.35; }
     .total .summary-value { color:var(--blue); }
-    .bank-totals { display:grid; gap:5px; margin-top:5px; }
-    .bank-totals div { min-width:0; }
-    .bank-totals div:last-child { border-top:1px solid #c8dbf4; padding-top:4px; }
+    .summary-breakdown { display:grid; gap:5px; margin-top:5px; }
+    .summary-breakdown div { min-width:0; }
+    .summary-breakdown div:last-child { border-top:1px solid #c8dbf4; padding-top:4px; }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
     .section-head h2 { margin:0; font-size:.98rem; }
@@ -89,9 +89,10 @@
     .transactions li.editable-row,.checks li.editable-row { grid-template-columns: var(--row-start) minmax(0,1fr) auto auto; }
     .transactions li { --row-start:47px; }
     .checks li { --row-start:18px; }
-    .item-edit { min-height:32px; padding:1px 6px; border:1px solid var(--line); border-radius:6px; color:var(--blue); background:var(--surface); font-size:.68rem; white-space:nowrap; }
+    .item-edit { width:26px; min-height:30px; padding:0; border:0; border-radius:6px; color:var(--blue); background:transparent; font-size:.9rem; line-height:1; }
+    .item-edit:hover,.item-edit:focus-visible { background:var(--blue-soft); }
     .item-edit:disabled { opacity:.5; cursor:default; }
-    .row-money { text-align:right; }
+    .row-money { justify-self:end; text-align:right; }
     .row-money small { display:block; color:var(--muted); font-size:.64rem; white-space:nowrap; }
     .row-money .card-payment { gap:4px; }
     .entry-editor { width:min(420px,calc(100% - 24px)); padding:16px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--text); }
@@ -680,26 +681,40 @@
       if(note) box.append(make("small","summary-note",note));
       return box;
     }
+    function appendSummaryBreakdown(card,rows){
+      var list=make("div","summary-breakdown");
+      rows.forEach(function([label,amount]){
+        var row=make("div");
+        row.append(make("span","summary-label",label),make("strong","summary-value",amount));
+        list.append(row);
+      });
+      card.append(list);
+    }
     function renderSummary(){
       var host=document.getElementById("summary"); host.replaceChildren();
-      var mine=CARDS.filter(card=>["naver","hyundai_mine"].includes(card.id)).reduce((sum,card)=>sum+cardPaymentDue(card),0);
-      var hasMine=["naver","hyundai_mine"].some(id=>hasBillingAmount(id,activeCycle));
+      var naver=cardPaymentDue(CARDS.find(card=>card.id==="naver"));
+      var mm=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mine"));
+      var shinhan=cardPaymentDue(CARDS.find(card=>card.id==="shinhan"));
+      var hasHyundai=hasBillingAmount("naver",activeCycle)||hasBillingAmount("hyundai_mine",activeCycle);
+      var hasMm=hasBillingAmount("hyundai_mine",activeCycle);
+      var hasShinhan=hasBillingAmount("shinhan",activeCycle);
       var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
       var hasPocket=["shinhan","hyundai_mine","kbank"].some(id=>hasBillingAmount(id,activeCycle));
       var archived=activeCycle<BILLING_CYCLE;
       var mom=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mom"));
       var samsung=cardPaymentDue(CARDS.find(card=>card.id==="samsung"));
       var hasSamsung=hasBillingAmount("samsung",activeCycle);
-      var total=summaryCard("현대카드 총액",hasMine||hasMom?signedWon(mine+mom):"—",archived?"등록된 금액 합계":"","card-totals total");
-      var bank=make("div","bank-totals");
-      [["삼성카드 총액",hasSamsung?signedWon(samsung):"—"],
-        ["국민은행 출금 합계",hasSamsung&&(hasMine||hasMom)?signedWon(mine+mom+samsung):"—"]
-      ].forEach(function([label,amount]){
-        var row=make("div");
-        row.append(make("span","summary-label",label),make("strong","summary-value",amount));
-        bank.append(row);
-      });
-      total.append(bank);
+      var hyundai=naver+mm+mom;
+      var total=summaryCard("현대카드 총액",hasHyundai||hasMom?signedWon(hyundai):"—",archived?"등록된 금액 합계":"","card-totals total");
+      appendSummaryBreakdown(total,[
+        ["삼성카드 총액",hasSamsung?signedWon(samsung):"—"],
+        ["국민은행 출금 합계",hasSamsung&&(hasHyundai||hasMom)?signedWon(hyundai+samsung):"—"]
+      ]);
+      var mine=summaryCard("내 카드 · 현대 MM",hasMm?signedWon(mm):"—","","card-totals");
+      appendSummaryBreakdown(mine,[
+        ["신한카드",hasShinhan?signedWon(shinhan):"—"],
+        ["내 카드 합계",hasMm||hasShinhan?signedWon(mm+shinhan):"—"]
+      ]);
       var pocket=pocketAmount(activeCycle);
       var count=unresolved().length;
       var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
@@ -708,7 +723,7 @@
       answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
       host.append(
         total,
-        summaryCard("내 카드",hasMine?signedWon(mine):"—",archived?"등록된 금액만":"네이버 · 현대 MM","card-totals"),
+        mine,
         summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
         summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":"신한 · 내 MM · 케이뱅크 교통비","pocket"),
         answer
@@ -745,11 +760,12 @@
     function appendEditButton(row,item){
       if(!item?.key) return;
       row.classList.add("editable-row");
-      var button=make("button","item-edit","편집"); button.type="button";
+      var button=make("button","item-edit","✎"); button.type="button";
+      button.title="편집";
       button.disabled=!firebaseReady;
       button.setAttribute("aria-label",(item.detail||item.merchant||"거래")+" 편집");
       button.addEventListener("click",function(event){event.stopPropagation();openEntryEditor(item);});
-      row.append(button);
+      row.insertBefore(button,row.lastElementChild);
     }
     function transactionRow(item){
       var li=make("li",item.questionRequired&&!item.resolved?"pending-row":"");
