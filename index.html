@@ -290,6 +290,8 @@
     const BILLING_CYCLE = "2026-12-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
     const SHINHAN_PERFORMANCE_TARGET = 500000;
+    const SHINHAN_LIFE_PREMIUM = 215900;
+    const SHINHAN_LIFE_CONFIRMED_WITHDRAWALS = {};
     const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -1124,10 +1126,18 @@
         return {expense:expense,amount:payment.amount,note:note,progress:progress};
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
+      var ownMonthly=SHINHAN_LIFE_PREMIUM+medical.expense.amount+driver.expense.amount;
+      var withdrawal=SHINHAN_LIFE_CONFIRMED_WITHDRAWALS[month];
       var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
       if(month<"2024-07") remaining=60;
       own.replaceChildren(
         make("h3","detail-title","본인 보험"),
+        make("p","detail-title","월 정기보험료 · 본인 "+won(ownMonthly)+" · 첫째 포함 "+won(ownMonthly+first.expense.amount)),
+        insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),[
+          "계좌 자동이체 예정 · "+month+"-10",
+          "실제 출금 · "+(withdrawal?withdrawal+" 확인":"확인 대기"),
+          "납입 종료 예정 2032년 11월"
+        ]),
         insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),[
           medical.note, "기본 납입 종료 예정 2030년 4월 · 실손 특약은 갱신 후에도 납입",
           "실손 특약 다음 갱신 2028.04.02"
@@ -1135,11 +1145,9 @@
         insurancePolicy("한화 운전자보험","월 "+won(driver.amount),[
           driver.note, "만기 2029.07.01 · 남은 예정 "+remaining+"회 (2029년 6월까지)"
         ],month>="2026-04"?driverPremiumProgress(driver.expense,month):driver.progress),
-        insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(215900),[
-          "직접납부 · 최근 납부일·납입 종료일 미확인"
-        ]),
-        insurancePolicy("삼성화재 자동차보험","연 "+won(1287650),[
-          "연 1회 · 납부일 미확인 · 만기 2027.03.23"
+        insurancePolicy("삼성화재 자동차보험","연 "+won(1125930),[
+          "할인 적용 · 2026.03.23 일시납 완료",
+          "보장 만기 2027.03.23"
         ]),
         insurancePolicy("동양생명 암보험","납입 완료",[
           "추가 납부 없음 · 보장 만기 2071.07.18"
