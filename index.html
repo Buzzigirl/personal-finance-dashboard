@@ -219,6 +219,10 @@
         <summary><span><h2>생활비 사용 분석</h2></span><span class="toggle" aria-hidden="true"></span></summary>
         <div class="update-body living-analysis" id="living-analysis"></div>
       </details>
+      <details class="update-box" id="insurance-section">
+        <summary><span><h2>보험</h2><small>본인 · 첫째</small></span><span class="toggle" aria-hidden="true"></span></summary>
+        <div class="update-body" id="insurance-info"></div>
+      </details>
       <details class="update-box" id="loan-section">
         <summary><span><h2>대출</h2><small>2027.01.25 실행 예정 · 월 1,604,375원 예상</small></span><span class="toggle" aria-hidden="true"></span></summary>
         <div class="update-body">
@@ -1060,13 +1064,56 @@
       host.append(list);
       if(selected.opening) host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 위 월 합계에만 포함됩니다."));
     }
+    function renderInsurance(){
+      var host=document.getElementById("insurance-info");
+      host.replaceChildren(make("h3","detail-title",billingLabel(activeCycle)+" 명세서 · 보험료 납부"));
+      var month=shiftMonth(activeCycle.slice(0,7),-1);
+      var items=billingItems("naver",activeCycle), used=new Set(), total=0, matched=0;
+      [
+        ["child-insurance","첫째 · 현대해상 어린이보험·실손"],
+        ["indemnity","본인 · 한화손해보험"],
+        ["driver","본인 · 한화 운전자보험"]
+      ].forEach(function([id,label]){
+        var expense=FIXED_EXPENSES.find(row=>row.id===id);
+        var payment=fixedPayment(expense,month,activeCycle,items,used);
+        if(payment.checked){total+=payment.amount; matched++;}
+        var note=payment.checked?"네이버 현대카드 · "+payment.date+" 납부 확인":
+          activeCycle<BILLING_CYCLE?"이 월의 납부 기록 없음":"네이버 현대카드 · "+payment.date+" 정기 결제 예정 · 확인 대기";
+        var row=make("div","point");
+        row.append(make("span","",label),make("strong","",activeCycle<BILLING_CYCLE&&!payment.checked?"—":won(payment.amount)),make("small","",note));
+        host.append(row);
+      });
+      var summary=make("div","point");
+      summary.append(make("span","","확인된 납부 합계"),make("strong","",matched?won(total):"—"));
+      host.append(summary);
+      [
+        ["본인 가입 내역",[
+          ["신한라이프 종신보험","납부액·납부일 확인 필요"],
+          ["하나로 통합보험","카드 납부 기록과 계약 연결 확인 필요"],
+          ["한화 운전자보험","위 카드 납부 내역에 연결"],
+          ["동양생명 암보험","납부액·납부일 확인 필요"],
+          ["삼성화재 개인용 자동차보험","보험료·갱신일 확인 필요"]
+        ]],
+        ["첫째 가입 내역",[
+          ["현대해상 굿앤굿 어린이보험","월 보험료 58,310원"],
+          ["현대해상 실손의료비보험","월 보험료 17,060원"]
+        ]]
+      ].forEach(function([heading,policies]){
+        host.append(make("h3","detail-title",heading));
+        policies.forEach(function([name,note]){
+          var row=make("div","point");
+          row.append(make("span","",name),make("small","",note));
+          host.append(row);
+        });
+      });
+    }
     function renderBillingView(event){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
       var bounds=billingCycleBounds(current);
       activeCycle=viewedCycle||current;
       if(activeCycle<bounds.first) activeCycle=bounds.first;
       if(activeCycle>bounds.last) activeCycle=bounds.last;
-      renderHeader(event,bounds); renderList(); renderSummary(); renderBenefits(); renderLivingAnalysis();
+      renderHeader(event,bounds); renderList(); renderSummary(); renderBenefits(); renderLivingAnalysis(); renderInsurance();
     }
     function chooseBillingView(offset){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
