@@ -167,6 +167,13 @@
     .insurance-policy h4 { display:flex; justify-content:space-between; gap:8px; margin:0; font-size:.78rem; }
     .insurance-policy h4 strong { white-space:nowrap; }
     .insurance-policy p,.insurance-policy small { margin:4px 0 0; color:var(--muted); font-size:.7rem; line-height:1.5; }
+    .withdrawal-form { display:flex; flex-wrap:wrap; align-items:end; gap:6px; margin-top:8px; }
+    .withdrawal-form label { display:grid; gap:3px; color:var(--muted); font-size:.7rem; }
+    .withdrawal-form input,.withdrawal-form button { min-height:34px; padding:4px 7px; border:1px solid var(--line); border-radius:7px; background:var(--surface); font-size:.75rem; }
+    .withdrawal-form button { background:var(--blue-soft); color:var(--blue); font-weight:700; }
+    .withdrawal-form button:disabled { opacity:.55; cursor:default; }
+    .withdrawal-form output { flex-basis:100%; color:var(--red); font-size:.7rem; }
+    .withdrawal-form output:empty { display:none; }
     .insurance-child { margin-top:9px; }
     .insurance-child:not([open]) > #insurance-child-info { display:none; }
     .insurance-child > summary { min-height:34px; padding:7px 0; font-size:.8rem; font-weight:700; cursor:pointer; }
@@ -291,7 +298,6 @@
     const BILLING_VIEW_SWITCH_DAY = 10;
     const SHINHAN_PERFORMANCE_TARGET = 500000;
     const SHINHAN_LIFE_PREMIUM = 215900;
-    const SHINHAN_LIFE_CONFIRMED_WITHDRAWALS = {};
     const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
     const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
@@ -1112,6 +1118,48 @@
       var paid=Math.min(60,22+extra);
       return {paid:paid,total:60,label:"누적 확인 "+paid+"/60회 · "+Math.floor(paid/60*100)+"% (미확인 회차 제외)"};
     }
+    function withdrawalForm(month,cycle,withdrawal){
+      var key="shinhan-life-withdrawal-"+month;
+      var form=make("form","withdrawal-form"), label=make("label","","실제 출금일");
+      var date=make("input"); date.type="date"; date.required=true;
+      date.max=SEOUL_DATE.format(new Date());
+      date.value=withdrawal;
+      var button=make("button","",withdrawal?"출금일 수정":"납부 완료"); button.type="submit";
+      button.disabled=!firebaseReady;
+      var message=make("output"); message.setAttribute("aria-live","polite");
+      form.dataset.month=month; form.dataset.withdrawal=withdrawal; form.dataset.online=String(firebaseReady);
+      label.append(date); form.append(label,button,message);
+      form.addEventListener("submit",async function(event){
+        event.preventDefault();
+        if(!firebaseReady||!firebaseApi||button.disabled) return;
+        var actualDate=date.value;
+        var timestamp=Date.parse(actualDate+"T00:00:00Z");
+        if(!Number.isFinite(timestamp)||new Date(timestamp).toISOString().slice(0,10)!==actualDate||
+          actualDate>SEOUL_DATE.format(new Date())){
+          message.textContent="오늘까지의 실제 출금일을 입력해 주세요."; return;
+        }
+        button.disabled=true; message.textContent="";
+        try{
+          var ref=firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+key);
+          var result=await firebaseApi.runTransaction(ref,function(current){
+            if((current?.paidOn||"")!==withdrawal||current&&current.ledgerKind!=="insurance") return;
+            return Object.assign({},current,{
+              ledgerKind:"insurance",cardId:"shinhan",recordType:"transaction",status:"approved",
+              merchant:"신한라이프 보험료",amount:SHINHAN_LIFE_PREMIUM,date:actualDate.slice(5).replace("-","."),
+              billingCycle:cycle,affectsBill:false,questionRequired:false,resolved:true,paidOn:actualDate,updatedAt:Date.now()
+            });
+          },{applyLocally:false});
+          if(!result.committed){message.textContent="다른 화면에서 먼저 수정했습니다. 최신 날짜를 확인해 주세요.";return;}
+          records.transactions[key]=result.snapshot.val();
+          renderInsurance();
+        }catch(error){
+          message.textContent="저장하지 못했습니다. 연결 상태를 확인해 주세요.";
+        }finally{
+          button.disabled=false;
+        }
+      });
+      return form;
+    }
     function renderInsurance(){
       var own=document.getElementById("insurance-info"), child=document.getElementById("insurance-child-info");
       var month=shiftMonth(activeCycle.slice(0,7),-1);
@@ -1127,17 +1175,24 @@
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
       var ownMonthly=SHINHAN_LIFE_PREMIUM+medical.expense.amount+driver.expense.amount;
-      var withdrawal=SHINHAN_LIFE_CONFIRMED_WITHDRAWALS[month];
+      var saved=records.transactions["shinhan-life-withdrawal-"+month];
+      var withdrawal=saved?.ledgerKind==="insurance"?saved.paidOn||"":"";
+      var life=insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),[
+        "계좌 자동이체 예정 · "+month+"-10",
+        withdrawal?"납부 완료 · 실제 출금 "+withdrawal:"실제 출금 · 확인 대기",
+        "납입 종료 예정 2032년 11월"
+      ]);
+      var form=own.querySelector(".withdrawal-form");
+      if(!form||form.dataset.month!==month||form.dataset.withdrawal!==withdrawal||form.dataset.online!==String(firebaseReady)){
+        form=withdrawalForm(month,activeCycle,withdrawal);
+      }
+      life.append(form);
       var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
       if(month<"2024-07") remaining=60;
       own.replaceChildren(
         make("h3","detail-title","본인 보험"),
         make("p","detail-title","월 정기보험료 · 본인 "+won(ownMonthly)+" · 첫째 포함 "+won(ownMonthly+first.expense.amount)),
-        insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),[
-          "계좌 자동이체 예정 · "+month+"-10",
-          "실제 출금 · "+(withdrawal?withdrawal+" 확인":"확인 대기"),
-          "납입 종료 예정 2032년 11월"
-        ]),
+        life,
         insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),[
           medical.note, "기본 납입 종료 예정 2030년 4월 · 실손 특약은 갱신 후에도 납입",
           "실손 특약 다음 갱신 2028.04.02"
