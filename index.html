@@ -414,6 +414,7 @@
       {id:"indemnity",label:"최영현 실손보험 (한화)",amount:139030,day:"11~12",paid:"11.11",aliases:["한화손해보험"]},
       {id:"driver",label:"최영현 운전자보험 (한화)",amount:9941,day:"11~12",paid:"11.11",aliases:["한화손해보험"]},
       {id:"talk-drawer",label:"카카오톡 톡서랍",amount:2500,day:"12",paid:"11.12",aliases:["apple","톡서랍"]},
+      {id:"gpt-subscription",label:"GPT 구독",day:"12",firstMonth:"2027-01",variableAmount:true,expectedAmount:"USD 22",aliases:["openai","chatgpt","gpt 구독"]},
       {id:"internet",label:"SKT 인터넷 요금",amount:16500,day:"14",paid:"11.14",aliases:["sk텔레콤유선서비스","인터넷"]},
       {id:"mobile",label:"SKT 휴대폰 요금",amount:54250,day:"14",paid:"11.14",aliases:["skt","휴대폰"]},
       {id:"youtube",label:"유튜브 프리미엄",amount:14500,day:"15",paid:"11.15",aliases:["네이버파이낸셜","유튜브"]},
@@ -524,6 +525,7 @@
       return key(a).localeCompare(key(b),"ko");
     }
     function matchesFixedExpense(row,item){
+      if(row.firstMonth&&(transactionMonth(item)||"")<row.firstMonth) return false;
       var text=String((item.detail||"")+" "+(item.merchant||"")).toLowerCase();
       return row.aliases.some(alias=>text.includes(alias.toLowerCase()))&&(row.variableAmount||Number(item.amount)===row.amount);
     }
@@ -852,13 +854,14 @@
         var checks=make("ul","checks");
         var checkMonth=shiftMonth(cycle.slice(0,7),-1), fixedItems=new Set();
         FIXED_EXPENSES.forEach(function(row){
+          if(row.firstMonth&&checkMonth<row.firstMonth) return;
           var currentMonth=Number(checkMonth.slice(5)),state=fixedPayment(row,checkMonth,cycle,items,fixedItems),checked=state.checked;
           var usageMonth=row.previousMonth?(currentMonth===1?12:currentMonth-1):currentMonth;
           var month=usageMonth+"월 "+(row.previousMonth?"사용분":""),paymentDate=state.date;
           var li=make("li",checked?"":"pending-row"); var input=document.createElement("input"); input.type="checkbox"; input.checked=checked; input.disabled=true;
           var text=make("span"); text.append(document.createTextNode((state.item?.detail||row.label)+" "),make("em","", "["+month.trim()+"]"));
           var value=state.item?transactionMoney(state.item):make("div","row-money");
-          if(!state.item) value.append(make("strong","",state.amount===null?"금액 미확정":won(state.amount)));
+          if(!state.item) value.append(make("strong","",state.amount===null?(row.expectedAmount||"금액 미확정"):won(state.amount)));
           value.append(make("small","",checked?"결제일 "+paymentDate:"결제예상일 "+paymentDate));
           li.append(input,text,value);
           appendEditButton(li,state.item);
