@@ -163,10 +163,22 @@
     .additional-box > details { margin:0; box-shadow:none; }
     .additional-box > details + details { margin-top:6px; }
     .additional-box > details > summary { min-height:44px; background:var(--soft); }
-    .insurance-policy { padding:10px 0; border-bottom:1px solid var(--line); }
-    .insurance-policy h4 { display:flex; justify-content:space-between; gap:8px; margin:0; font-size:.78rem; }
-    .insurance-policy h4 strong { white-space:nowrap; }
-    .insurance-policy p,.insurance-policy small { margin:4px 0 0; color:var(--muted); font-size:.7rem; line-height:1.5; }
+    .insurance-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; padding:9px 10px; border-radius:8px; background:var(--soft); font-size:.78rem; }
+    .insurance-total strong { font-size:.94rem; }
+    .insurance-total small { margin-left:auto; color:#4b5d75; font-size:.75rem; }
+    .insurance-policy { padding:11px 0; border-bottom:1px solid var(--line); }
+    .insurance-policy h4, .insurance-meta, .insurance-progress { display:flex; align-items:baseline; gap:4px 8px; }
+    .insurance-policy h4 { justify-content:space-between; margin:0; font-size:.85rem; }
+    .insurance-policy h4 strong { flex:none; white-space:nowrap; }
+    .insurance-meta, .insurance-progress, .insurance-note { margin:5px 0 0; color:#4b5d75; font-size:.75rem; line-height:1.45; }
+    .insurance-meta, .insurance-progress { flex-wrap:wrap; }
+    .insurance-status { display:inline-block; padding:2px 6px; border-radius:5px; background:var(--soft); font-weight:700; }
+    .insurance-status.paid { background:var(--green-soft); color:#126246; }
+    .insurance-status.pending { background:var(--orange-soft); color:#8b4416; }
+    .insurance-progress { justify-content:space-between; margin-top:7px; }
+    .insurance-progress strong { color:#214f91; }
+    .insurance-policy .living-meter { margin-top:4px; }
+    .insurance-policy .living-meter i { background:#3474c6; }
     .insurance-child { margin-top:9px; }
     .insurance-child:not([open]) > #insurance-child-info { display:none; }
     .insurance-child > summary { min-height:34px; padding:7px 0; font-size:.8rem; font-weight:700; cursor:pointer; }
@@ -1091,15 +1103,20 @@
       host.append(list);
       if(selected.opening) host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 위 월 합계에만 포함됩니다."));
     }
-    function insurancePolicy(name,amount,notes,progress){
-      var row=make("article","insurance-policy"), title=make("h4");
-      title.append(make("span","",name),make("strong","",amount));
-      row.append(title);
-      notes.forEach(note=>row.append(make("p","",note)));
+    function insurancePolicy(name,amount,status,timing,progress,note){
+      var row=make("article","insurance-policy"), title=make("h4"), meta=make("p","insurance-meta");
+      title.append(make("span","",name));
+      if(amount) title.append(make("strong","",amount));
+      meta.append(make("span","insurance-status "+status.tone,status.text),make("span","",timing));
+      row.append(title,meta);
       if(progress){
-        var meter=livingMeter(progress.paid/progress.total*100);
-        row.append(meter,make("small","",progress.label));
+        var summary=make("p","insurance-progress");
+        var percent=progress.paid/progress.total*100;
+        summary.append(make("span","",progress.label+" "+progress.paid+"/"+progress.total+"회 · "+Math.floor(percent)+"%"));
+        if(progress.remaining!==undefined) summary.append(make("strong","","남은 예정 "+progress.remaining+"회"));
+        row.append(summary,livingMeter(percent));
       }
+      if(note) row.append(make("p","insurance-note",note));
       return row;
     }
     function driverPremiumProgress(expense,month){
@@ -1109,7 +1126,7 @@
       if(expense.paid) confirmed.add(BASE_MONTH);
       var extra=[...confirmed].filter(value=>value>"2026-04"&&value<=month&&value<="2029-06").length;
       var paid=Math.min(60,22+extra);
-      return {paid:paid,total:60,label:"누적 확인 "+paid+"/60회 · "+Math.floor(paid/60*100)+"% (미확인 회차 제외)"};
+      return {paid:paid,total:60,label:"확인"};
     }
     function scheduledPremiumProgress(endMonth,throughMonth,label){
       var total=240;
@@ -1117,20 +1134,19 @@
         Number(endMonth.slice(5))-Number(throughMonth.slice(5));
       var remaining=Math.min(total,Math.max(0,monthsLeft));
       var paid=total-remaining;
-      return {paid:paid,total:total,label:label+" "+paid+"/"+total+"회 · "+Math.floor(paid/total*100)+"% · 남은 예정 "+remaining+"회"};
+      return {paid:paid,total:total,label:label,remaining:remaining};
     }
     function renderInsurance(){
       var own=document.getElementById("insurance-info"), child=document.getElementById("insurance-child-info");
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var items=billingItems("naver",activeCycle), used=new Set();
-      document.getElementById("insurance-period").textContent=billingLabel(activeCycle)+" 명세서 기준";
+      document.getElementById("insurance-period").textContent=Number(month.slice(5))+"월 보험료";
       function premium(id){
         var expense=FIXED_EXPENSES.find(row=>row.id===id);
         var payment=fixedPayment(expense,month,activeCycle,items,used);
-        var note=payment.checked?"네이버 현대카드 · "+payment.date+" 결제 확인":
-          activeCycle<BILLING_CYCLE?"이 월의 카드 결제 기록 없음":"네이버 현대카드 · "+payment.date+" 결제 예정 · 확인 대기";
-        var progress={paid:payment.checked?1:0,total:1,label:payment.checked?"이달 납부 1/1회":"이달 확인 0/1회"};
-        return {expense:expense,amount:payment.amount,note:note,progress:progress};
+        var status=payment.checked?{tone:"paid",text:payment.date+" 결제 완료"}:
+          activeCycle<BILLING_CYCLE?{tone:"",text:"결제 기록 없음"}:{tone:"pending",text:payment.date+" 결제 예정"};
+        return {expense:expense,amount:payment.amount,status:status,checked:payment.checked};
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
       var ownMonthly=SHINHAN_LIFE_PREMIUM+medical.expense.amount+driver.expense.amount;
@@ -1138,41 +1154,38 @@
       var lifeDue=month+"-10";
       var lifeThrough=shiftMonth(currentMonth,today.slice(8)<"10"?-1:0);
       var lifeProgress=scheduledPremiumProgress("2032-11",month<lifeThrough?month:lifeThrough,"일정 기준");
-      var life=insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),[
-        month>"2032-11"?"납입 종료":lifeDue+(lifeDue<=today?" 자동이체 · 납부 완료 (일정 기준)":" 자동이체 예정"),
-        "20년 납입 · 2032년 11월까지"
-      ],lifeProgress);
+      var lifeStatus=month>"2032-11"?{tone:"paid",text:"납입 종료"}:
+        lifeDue<=today?{tone:"paid",text:"10일 납부 완료"}:{tone:"pending",text:"10일 이체 예정"};
+      var life=insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),
+        lifeStatus,"2032.11 납입 종료",lifeProgress);
       var medicalCurrentCycle=shiftMonth(currentMonth,1)+"-10";
-      var medicalCurrentPaid=month===currentMonth?medical.progress.paid:month>currentMonth&&
+      var medicalCurrentPaid=month===currentMonth?medical.checked:month>currentMonth&&
         fixedPayment(medical.expense,currentMonth,medicalCurrentCycle,billingItems("naver",medicalCurrentCycle),new Set()).checked;
       var medicalThrough=month<currentMonth?month:medicalCurrentPaid?currentMonth:shiftMonth(currentMonth,-1);
       var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
       if(month<"2024-07") remaining=60;
+      var total=make("div","insurance-total");
+      total.append(make("span","","본인 월"),make("strong","",won(ownMonthly)),
+        make("small","","첫째 포함 "+won(ownMonthly+first.expense.amount)));
+      var driverProgress=month>="2026-04"?driverPremiumProgress(driver.expense,month):{paid:driver.checked?1:0,total:1,label:"이달 확인"};
+      driverProgress.remaining=remaining;
       own.replaceChildren(
-        make("h3","detail-title","본인 보험"),
-        make("p","detail-title","월 정기보험료 · 본인 "+won(ownMonthly)+" · 첫째 포함 "+won(ownMonthly+first.expense.amount)),
+        total,
         life,
-        insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),[
-          medical.note, "기본 납입 종료 예정 2030년 4월 · 실손 특약은 갱신 후에도 납입",
-          "실손 특약 다음 갱신 2028.04.02"
-        ],scheduledPremiumProgress("2030-04",medicalThrough,"기본계약 일정 기준")),
-        insurancePolicy("한화 운전자보험","월 "+won(driver.amount),[
-          driver.note, "만기 2029.07.01 · 남은 예정 "+remaining+"회 (2029년 6월까지)"
-        ],month>="2026-04"?driverPremiumProgress(driver.expense,month):driver.progress),
-        insurancePolicy("삼성화재 자동차보험","연 "+won(1125930),[
-          "할인 적용 · 2026.03.23 일시납 완료",
-          "보장 만기 2027.03.23"
-        ]),
-        insurancePolicy("동양생명 암보험","납입 완료",[
-          "추가 납부 없음 · 보장 만기 2071.07.18"
-        ],{paid:1,total:1,label:"납입률 100%"})
+        insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),
+          medical.status,"2030.04 기본 납입 종료",
+          scheduledPremiumProgress("2030-04",medicalThrough,"기본계약 일정"),"실손 갱신 2028.04.02 · 갱신 후 납입 계속"),
+        insurancePolicy("한화 운전자보험","월 "+won(driver.amount),
+          driver.status,"2029.07.01 만기",driverProgress),
+        insurancePolicy("삼성화재 자동차보험","연 "+won(1125930),
+          {tone:"paid",text:"2026.03.23 연납 완료"},"2027.03.23 만기"),
+        insurancePolicy("동양생명 암보험","",
+          {tone:"paid",text:"납입 종료"},"2071.07.18 만기")
       );
       child.replaceChildren(
-        insurancePolicy("현대해상 굿앤굿·실손","월 "+won(first.amount),[
-          first.note,
-          "굿앤굿 "+won(58310)+" · 납입 종료일 미확인",
-          "실손 "+won(17060)+" · 다음 갱신 2027.06.30"
-        ],first.progress)
+        insurancePolicy("현대해상 굿앤굿·실손","월 "+won(first.amount),
+          first.status,"실손 갱신 2027.06.30",null,
+          "굿앤굿 "+won(58310)+" · 실손 "+won(17060))
       );
     }
     function renderBillingView(event){
