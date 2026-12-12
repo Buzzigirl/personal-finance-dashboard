@@ -28,7 +28,7 @@
     .cycle-nav button { flex:none; width:32px; height:34px; padding:0; border:0; border-radius:8px; background:var(--blue-soft); color:var(--blue); font-size:1.4rem; line-height:1; }
     .cycle-nav button:disabled { background:var(--soft); color:var(--muted); opacity:.48; cursor:default; }
     .header-sync { flex:none; display:flex; align-items:center; gap:6px; color:var(--muted); font-size:.72rem; font-weight:500; white-space:nowrap; }
-    main { padding:12px 10px 38px; }
+    main { padding:12px 10px calc(68px + env(safe-area-inset-bottom)); }
     .sync-dot { width:8px; height:8px; border-radius:50%; background:#e5a326; }
     .header-sync[data-state="online"] .sync-dot { background:var(--green); }
     .header-sync[data-state="offline"] .sync-dot,.header-sync[data-state="error"] .sync-dot { background:var(--red); }
@@ -196,13 +196,29 @@
     .living-category { list-style:none; margin:0; padding:0; }
     .living-category li { padding:7px 4px; border-bottom:1px solid var(--line); font-size:.75rem; }
     .living-category li div { display:flex; justify-content:space-between; gap:8px; }
-    @media (min-width:701px) { .app { margin-top:20px; margin-bottom:20px; overflow:hidden; border-radius:28px; box-shadow:0 24px 70px rgba(34,53,79,.16); } }
+    @media (min-width:701px) { .app { margin-top:20px; margin-bottom:20px; border-radius:28px; box-shadow:0 24px 70px rgba(34,53,79,.16); } }
     @media (max-width:360px) { main { padding-left:7px; padding-right:7px; } .finance-card summary { grid-template-columns:38px minmax(0,1fr) auto 18px; } .logo { width:38px; height:38px; } .summary-value { font-size:1rem; } }
     @media (max-width:430px) {
       .summary-card.card-totals { padding:7px 5px; }
       .card-totals .summary-label { font-size:.68rem; }
     }
     @media (max-width:390px) { .header { gap:6px; padding-left:8px; padding-right:8px; flex-wrap:wrap; } .header h1 { font-size:1rem; } .cycle-nav { gap:2px; } .header-sync { margin-left:auto; } }
+    [data-view][hidden] { display:none; }
+    [data-view], #review-section, #card-list, #stock-section, .update-box[id] { scroll-margin-top:90px; }
+    .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
+    .bottom-nav a { display:grid; place-items:center; min-height:44px; border-radius:8px; color:#435877; font-size:.78rem; font-weight:700; text-decoration:none; white-space:nowrap; }
+    .bottom-nav a[aria-current="page"] { color:#1956a7; background:var(--blue-soft); }
+    .home-section { margin-top:12px; }
+    .home-schedule { list-style:none; margin:0; padding:3px 11px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
+    .home-schedule li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; font-size:.8rem; }
+    .home-schedule li+li { border-top:1px solid var(--line); }
+    .home-schedule a, .review-link { color:#1956a7; font-size:.8rem; font-weight:700; text-underline-offset:2px; }
+    .home-schedule time { color:#455873; white-space:nowrap; }
+    .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:#126246; font-size:.64rem; font-weight:700; white-space:nowrap; }
+    .statement-badge.pending { background:var(--orange-soft); color:#8b4416; }
+    .issuer-due { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
+    .statement-due { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:2px 5px; }
+    @media (max-width:430px) { .statement-due { flex-direction:column-reverse; align-items:flex-end; } }
   </style>
 </head>
 <body>
@@ -217,27 +233,37 @@
     </header>
     <main>
       <div id="offline-note" class="offline">오프라인 모드입니다. 현재 입력한 내용은 다른 사용자와 공유되지 않으며 새로고침하면 사라질 수 있습니다.</div>
-      <section id="summary" class="summary" aria-label="핵심 현황"></section>
-      <section class="update-box reference-box" aria-label="최근정보">
-        <h2>최근정보</h2>
-        <p id="latest-reference" aria-live="polite">최근 반영 기록 확인 중</p>
-      </section>
-      <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
-      <section id="card-list" class="card-list"></section>
-      <section id="review-section">
-        <div class="section-head"><h2>답변 필요</h2><span id="review-caption"></span></div>
-        <div id="review-list"></div>
-      </section>
-      <h2 id="additional-title" class="additional-title">추가정보</h2>
-      <section class="additional-box" aria-labelledby="additional-title">
-      <details class="update-box benefits">
-        <summary><span><h2>카드 혜택</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body"><div id="benefit-list" class="benefit-list"></div></div>
-      </details>
-      <details class="update-box" id="living-analysis-section">
-        <summary><span><h2>생활비 사용 분석</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body living-analysis" id="living-analysis"></div>
-      </details>
+      <div data-view="home" id="home">
+        <section id="review-section" class="home-section">
+          <div class="section-head"><h2>확인할 일</h2><span id="review-caption"></span></div>
+          <div id="review-list"></div>
+        </section>
+        <section class="home-section" aria-labelledby="upcoming-title">
+          <div class="section-head"><h2 id="upcoming-title">다가오는 일정</h2></div>
+          <div id="home-upcoming"></div>
+        </section>
+        <section class="update-box reference-box home-section" aria-label="최근정보">
+          <h2>최근 처리</h2>
+          <p id="latest-reference" aria-live="polite">최근 반영 기록 확인 중</p>
+        </section>
+      </div>
+      <div data-view="assets" id="asset-section" hidden>
+        <section id="summary" class="summary" aria-label="핵심 현황"></section>
+        <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
+        <section id="card-list" class="card-list"></section>
+        <h2 id="additional-title" class="additional-title">추가정보</h2>
+        <section class="additional-box" aria-labelledby="additional-title">
+          <details class="update-box benefits" id="card-benefits">
+            <summary><span><h2>카드 혜택</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="update-body"><div id="benefit-list" class="benefit-list"></div></div>
+          </details>
+          <details class="update-box" id="living-analysis-section">
+            <summary><span><h2>생활비 사용 분석</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="update-body living-analysis" id="living-analysis"></div>
+          </details>
+        </section>
+      </div>
+      <div data-view="insurance" hidden>
       <details class="update-box" id="insurance-section">
         <summary><span><h2>보험</h2><small>본인 · 첫째</small></span><span class="toggle" aria-hidden="true"></span></summary>
         <div class="update-body">
@@ -249,11 +275,13 @@
           </details>
         </div>
       </details>
+      </div>
+      <div data-view="loans" id="loans" hidden>
       <details class="update-box" id="loan-section">
         <summary><span><h2>대출</h2><small>2027.01.25 실행 예정 · 월 1,604,375원 예상</small></span><span class="toggle" aria-hidden="true"></span></summary>
         <div class="update-body">
           <h3 class="detail-title">신한은행 아파트 집단잔금대출</h3>
-          <div class="point"><span>실행 예정일</span><strong>2027년 1월 25일</strong><small>실행 전후 실제 약정과 납부 조건 확인 예정</small></div>
+          <div class="point" data-loan-start="2027-01-25"><span>실행 예정일</span><strong>2027년 1월 25일</strong><small>실행 전후 실제 약정과 납부 조건 확인 예정</small></div>
           <div class="point"><span>최초 원금</span><strong>425,000,000원</strong><small>신청액 기준 · 실제 잔액 미확인</small></div>
           <div class="point"><span>적용 금리</span><strong>연 4.53% 예상</strong><small>최종 적용 금리 미확정</small></div>
           <div class="point"><span>월납부액</span><strong>1,604,375원 예상</strong><small>1년 거치 가정 · 원금 0원, 이자만 납부하는 기준</small></div>
@@ -267,10 +295,18 @@
           </div>
         </div>
       </details>
-      <details class="update-box" id="stock-section"><summary><span><h2>증권</h2><small>추후 구현</small></span><span class="toggle" aria-hidden="true"></span></summary></details>
-      <details class="update-box" id="asset-section"><summary><span><h2>자산</h2><small>추후 구현</small></span><span class="toggle" aria-hidden="true"></span></summary></details>
-      </section>
+      <details class="update-box" id="savings-section">
+        <summary><span><h2>저축·투자</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+        <div class="update-body" id="stock-section"><p class="detail-title">등록된 저축·투자 정보가 없습니다.</p></div>
+      </details>
+      </div>
     </main>
+    <nav class="bottom-nav" aria-label="대시보드 메뉴">
+      <a href="#home" data-nav="home" aria-current="page">홈</a>
+      <a href="#asset-section" data-nav="assets">자산</a>
+      <a href="#insurance-section" data-nav="insurance">보험</a>
+      <a href="#loan-section" data-nav="loans">대출·저축</a>
+    </nav>
     <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
       <form id="entry-edit-form">
         <h2 id="entry-editor-title">내역 편집</h2>
@@ -345,7 +381,7 @@
     let activeCycle = BILLING_CYCLE;
     let viewedCycle = null;
     const NAVER_CONFIRMED_BENEFIT_SPEND = {"2026-11":297871};
-    let records = { transactions:{}, updates:{}, messages:{} };
+    let records = { transactions:{}, updates:{}, messages:{}, statementChecks:{} };
     let selectedItem = null;
     let firebaseReady = false;
     let firebaseApi = null;
@@ -482,6 +518,8 @@
     }
     function billingCycleBounds(current){
       var cycles=Object.values(effectiveTransactions()).map(itemCycle)
+        .concat(Object.values(records.statementChecks||{}).filter(check=>check?.source==="email"&&check.scope==="card"&&
+          Number.isSafeInteger(check.checkedAt)&&CARDS.some(card=>card.id!=="living"&&card.id===check.cardId)).map(check=>check.billingCycle))
         .concat(Object.keys(LIVING_EXPENSE.cycles),current,shiftMonth(current.slice(0,7),1)+"-10")
         .filter(cycle=>/^\d{4}-(0[1-9]|1[0-2])-10$/.test(cycle||"")).sort();
       return {first:cycles[0],last:cycles[cycles.length-1]};
@@ -690,6 +728,40 @@
       if(item.cardId==="naver") return !naverExpenseLabel(item);
       return ["shinhan","hyundai_mine","samsung"].includes(item.cardId);
     }
+    function statementChecks(){
+      var checks=new Map();
+      for(var [key,check] of Object.entries(records.statementChecks||{})){
+        if(check?.source!=="email"||!["card","issuer","unknown"].includes(check.scope)||
+          !["detail_match","total_match","mismatch","unattributed"].includes(check.status)||
+          !Number.isSafeInteger(check.checkedAt)||check.checkedAt<=0) continue;
+        var cycle=/^\d{4}-(0[1-9]|1[0-2])-10$/.test(check.billingCycle||"")?check.billingCycle:null;
+        var card=check.scope==="card"?CARDS.find(item=>item.id===check.cardId&&item.id!=="living"):null;
+        var issuer=check.scope==="issuer"&&["현대카드","삼성카드","신한카드","케이뱅크"].includes(check.issuer)?check.issuer:null;
+        var scope=card?"card":issuer?"issuer":"unknown";
+        var group=scope==="unknown"||!cycle?"record:"+key:[scope,card?.id||issuer,cycle].join(":");
+        var status=check.status;
+        if(!cycle||scope==="unknown"||status==="mismatch"||status==="unattributed") status="review";
+        else if(card||issuer==="현대카드"){
+          var cards=card?[card]:CARDS.filter(item=>item.company===issuer);
+          var hasLedger=cards.every(item=>billingItems(item.id,cycle).length||archivedStatement(item.id,cycle)||
+            cycle===BILLING_CYCLE||scheduledSamsungRow(item,cycle));
+          var due=cards.reduce((sum,item)=>sum+cardPaymentDue(item,cycle),0);
+          var changed=status==="detail_match"&&Object.values(records.transactions||{}).some(item=>
+            cards.some(candidate=>candidate.id===item.cardId)&&itemCycle(item)===cycle&&item.updatedAt>check.checkedAt);
+          if(!hasLedger||!Number.isSafeInteger(check.comparedAmount)||check.comparedAmount!==due||changed) status="review";
+        }
+        var existing=checks.get(group);
+        if(!existing||existing.checkedAt<check.checkedAt||(existing.checkedAt===check.checkedAt&&status==="review")){
+          checks.set(group,{key:key,scope:scope,cardId:card?.id,issuer:issuer,cycle:cycle,status:status,checkedAt:check.checkedAt,
+            name:card?card.company+" "+card.name:issuer?issuer+" 전체":"카드 귀속 미확인"});
+        }
+      }
+      return [...checks.values()];
+    }
+    function statementBadge(check){
+      var labels={detail_match:"명세서 일치",total_match:"청구액 일치",review:"확인 필요"};
+      return make("span","statement-badge"+(check.status==="review"?" pending":""),labels[check.status]);
+    }
     function unresolved(){
       var view=transactionView();
       var transactions=Object.entries(view.visible).filter(function([key,item]){ return billedAmount(item)!==0&&((item.questionRequired&&!item.resolved)||needsDetailReview(key,item)); });
@@ -697,7 +769,9 @@
       var messages=Object.entries(records.messages||{}).filter(function(entry){return entry[1].status==="needs_info";}).map(function(entry){
         return ["message:"+entry[0],Object.assign({recordKind:"message"},entry[1])];
       });
-      return transactions.concat(messages);
+      var statementReviews=statementChecks().filter(check=>check.status==="review")
+        .map(check=>["statement:"+check.key,Object.assign({recordKind:"statement-review"},check)]);
+      return transactions.concat(messages,statementReviews);
     }
     function syncStamp(timestamp){
       var date=new Date(timestamp);
@@ -746,6 +820,12 @@
       var hasSamsung=hasBillingAmount("samsung",activeCycle);
       var hyundai=naver+mm+mom;
       var total=summaryCard("현대카드 총액",hasHyundai||hasMom?signedWon(hyundai):"—",archived?"등록된 금액 합계":"","card-totals total");
+      var issuerCheck=statementChecks().find(item=>item.scope==="issuer"&&item.issuer==="현대카드"&&item.cycle===activeCycle);
+      if(issuerCheck){
+        var totalAmount=total.querySelector(".summary-value"), totalLine=make("div","issuer-due");
+        totalAmount.replaceWith(totalLine);
+        totalLine.append(totalAmount,statementBadge(issuerCheck));
+      }
       appendSummaryBreakdown(total,[
         ["삼성카드 총액",hasSamsung?signedWon(samsung):"—"],
         ["국민은행 출금 합계",hasSamsung&&(hasHyundai||hasMom)?signedWon(hyundai+samsung):"—"]
@@ -760,7 +840,7 @@
       var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
       answer.setAttribute("aria-controls","review-section");
       answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
-      answer.addEventListener("click",function(){document.getElementById("review-section").scrollIntoView({behavior:"smooth",block:"start"});});
+      answer.addEventListener("click",function(){location.hash="review-section";});
       host.append(
         total,
         mine,
@@ -896,21 +976,28 @@
     function renderList(){
       var host=document.getElementById("card-list"); var openIds=new Set(Array.from(host.querySelectorAll("details[open]")).map(function(node){return node.dataset.cardId;})); host.replaceChildren();
       var month=shiftMonth(activeCycle.slice(0,7),-1);
+      var checks=statementChecks();
       CARDS.forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardPaymentDue(card), value=make("span","card-value");
         var due=make("strong","",hasBillingAmount(card.id,activeCycle)?signedWon(amount):"—");
+        var check=checks.find(item=>item.scope==="card"&&item.cardId===card.id&&item.cycle===activeCycle);
+        var amountLine=check?make("span","statement-due"):value;
+        if(check){
+          amountLine.append(statementBadge(check));
+          value.append(amountLine);
+        }
         var paid=cardPaymentRows(card,activeCycle);
         if(paid.length){
           var prepaid=paid.reduce((total,item)=>total+billedAmount(item),0);
-          value.append(paymentMoney(prepaid,amount));
+          amountLine.append(paymentMoney(prepaid,amount));
           var dates=[...new Set(paid.map(item=>item.paidOn||"날짜 미확인"))].sort();
           var paymentNote=make("small","","즉시결제 · "+dates.join(", "));
           paymentNote.title=paymentNote.textContent;
           value.append(paymentNote);
         }else{
-          value.append(due);
+          amountLine.append(due);
         }
         var note=card.note||card.point||"";
         if(card.id==="living") note=livingLedger(activeCycle).recorded||activeCycle>=BILLING_CYCLE?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
@@ -929,6 +1016,21 @@
       if(!items.length){host.append(make("div","empty","답변할 항목이 없습니다.")); return;}
       items.forEach(function(entry){
         var key=entry[0],item=entry[1]; var box=make("article","review-card"); box.dataset.key=key;
+        if(item.recordKind==="statement-review"){
+          var period=item.cycle?item.cycle.slice(0,4)+"년 "+billingLabel(item.cycle):"결제 회차 미확인";
+          box.append(make("h3","review-main",item.name+" · 명세서 확인 필요"));
+          box.append(make("p","review-question",period+(item.scope==="card"?" · 카드 내역 대조":" · 귀속 또는 비교 범위 확인")));
+          if(item.scope==="card"&&item.cycle){
+            var link=make("a","review-link","해당 회차 카드 보기"); link.href="#card-list";
+            link.addEventListener("click",function(){
+              viewedCycle=item.cycle; renderBillingView(latestReference());
+              var detail=document.querySelector('#card-list details[data-card-id="'+item.cardId+'"]');
+              if(detail) detail.open=true;
+            });
+            box.append(link);
+          }
+          host.append(box); return;
+        }
         if(item.recordKind==="message"){
           box.append(make("h3","review-main","새 형식의 "+String(item.source||"금융")+" 문자"));
           box.append(make("p","review-question","자동 해석되지 않았습니다. 분석 요청을 누르면 기존 정보 입력과 같은 방식으로 처리합니다."));
@@ -980,6 +1082,44 @@
         consider(at,card,billedAmount(tx),content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요");
       }
       return latest;
+    }
+    function renderUpcoming(){
+      var today=SEOUL_DATE.format(new Date()), month=today.slice(0,7), cycle=currentBillingCycle(today);
+      var loanDate=document.querySelector("[data-loan-start]").dataset.loanStart;
+      var lifeDate=(today.slice(8)<="10"?month:shiftMonth(month,1))+"-10";
+      var upcoming=[];
+      if(cycle>=today&&CARDS.some(card=>!card.excludeFromBill&&cardPaymentDue(card,cycle)>0)){
+        upcoming.push([cycle,"카드 결제 예정","#asset-section"]);
+      }
+      if(lifeDate<="2032-11-10") upcoming.push([lifeDate,"신한라이프 자동이체","#insurance-section"]);
+      if(loanDate>=today) upcoming.push([loanDate,"아파트 대출 실행 예정","#loan-section"]);
+      var host=document.getElementById("home-upcoming");
+      if(!upcoming.length){host.replaceChildren(make("p","empty","등록된 예정 일정이 없습니다."));return;}
+      var list=make("ul","home-schedule");
+      upcoming.sort((a,b)=>a[0].localeCompare(b[0])).forEach(function([date,label,href]){
+        var row=make("li"), link=make("a","",label), time=make("time","",date.replaceAll("-","."));
+        link.href=href; time.dateTime=date;
+        if(href==="#asset-section") link.addEventListener("click",function(){
+          viewedCycle=null; renderBillingView(latestReference());
+        });
+        row.append(link,time); list.append(row);
+      });
+      host.replaceChildren(list);
+    }
+    function showDashboardView(){
+      var target=document.getElementById(location.hash.slice(1));
+      var view=target?.closest("[data-view]")?.dataset.view||"home";
+      document.querySelectorAll("[data-view]").forEach(panel=>{panel.hidden=panel.dataset.view!==view;});
+      document.querySelectorAll("[data-nav]").forEach(function(link){
+        if(link.dataset.nav===view) link.setAttribute("aria-current","page");
+        else link.removeAttribute("aria-current");
+      });
+      var disclosure=target?.closest("details");
+      if(disclosure) disclosure.open=true;
+      requestAnimationFrame(function(){
+        if(target&&!target.matches("[data-view]")) target.scrollIntoView({behavior:"instant",block:"start"});
+        else window.scrollTo({top:0,behavior:"instant"});
+      });
     }
     function renderReference(event){
       var line=document.getElementById("latest-reference");
@@ -1209,7 +1349,7 @@
     }
     function renderAll(){
       var event=latestReference();
-      renderBillingView(event); renderForm(); renderReference(event);
+      renderBillingView(event); renderForm(); renderUpcoming(); renderReference(event);
     }
     async function persistTransaction(key,updated,previous){
       records.transactions[key]=updated; renderAll();
@@ -1358,14 +1498,20 @@
     document.getElementById("next-cycle").addEventListener("click",()=>chooseBillingView(1));
     document.addEventListener("toggle",function(event){
       var current=event.target; if(!(current instanceof HTMLDetailsElement)||!current.open) return;
-      document.querySelectorAll("details[open]").forEach(function(details){if(details!==current&&!details.contains(current)) details.open=false;});
+      var panel=current.closest("[data-view]");
+      if(!panel) return;
+      panel.querySelectorAll("details[open]").forEach(function(details){
+        if(details!==current&&!details.contains(current)) details.open=false;
+      });
     },true);
     document.addEventListener("visibilitychange",function(){if(!document.hidden) renderAll();});
     function refreshAtSeoulMidnight(){
       var midnight=Date.parse(SEOUL_DATE.format(new Date())+"T00:00:00+09:00");
       setTimeout(function(){renderAll();refreshAtSeoulMidnight();},Math.max(1000,midnight+86400000-Date.now()+100));
     }
+    window.addEventListener("hashchange",showDashboardView);
     renderAll();
+    showDashboardView();
     refreshAtSeoulMidnight();
     (async function(){
       try{
@@ -1375,8 +1521,8 @@
         firebaseApi={database:database,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
         var dataRef=dbModule.ref(database,DB_PATH);
         dbModule.onValue(dataRef,function(snapshot){
-          records={transactions:{},updates:{},messages:{}};
-          if(snapshot.exists()){var value=snapshot.val()||{}; records.transactions=value.transactions||{}; records.updates=value.updates||{}; records.messages=value.messages||{};}
+          records={transactions:{},updates:{},messages:{},statementChecks:{}};
+          if(snapshot.exists()){var value=snapshot.val()||{}; records.transactions=value.transactions||{}; records.updates=value.updates||{}; records.messages=value.messages||{}; records.statementChecks=value.statementChecks||{};}
           firebaseReady=true; syncState="online"; renderAll();
         },function(){firebaseReady=false;syncState="error";renderAll();});
       }catch(error){firebaseReady=false;syncState="offline";renderAll();}
