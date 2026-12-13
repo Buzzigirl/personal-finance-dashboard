@@ -452,7 +452,7 @@
       {id:"talk-drawer",label:"카카오톡 톡서랍",amount:2500,day:"12",paid:"11.12",aliases:["apple","톡서랍"]},
       {id:"gpt-subscription",label:"GPT 구독",day:"12",firstMonth:"2027-01",variableAmount:true,expectedAmount:"USD 22",aliases:["openai","chatgpt","gpt 구독"]},
       {id:"internet",label:"SKT 인터넷 요금",amount:16500,day:"14",paid:"11.14",aliases:["sk텔레콤유선서비스","인터넷"]},
-      {id:"mobile",label:"SKT 휴대폰 요금",amount:54250,day:"14",paid:"11.14",aliases:["skt","휴대폰"]},
+      {id:"mobile",label:"SKT 휴대폰 요금",amount:54250,day:"14",paid:"11.14",canonicalMerchant:"SKT 휴대폰 요금",aliases:["skt","휴대폰"]},
       {id:"youtube",label:"유튜브 프리미엄",amount:14500,day:"15",paid:"11.15",aliases:["네이버파이낸셜","유튜브"]},
       {id:"tesla",label:"테슬라 커넥티비티",amount:9900,day:"16",paid:"11.16",aliases:["tesla motors","테슬라"]},
       {id:"coupang-wow",label:"쿠팡정기구독",amount:7890,day:"24",aliases:["쿠팡"]}
@@ -564,6 +564,7 @@
     }
     function matchesFixedExpense(row,item){
       if(row.firstMonth&&(transactionMonth(item)||"")<row.firstMonth) return false;
+      if(row.canonicalMerchant===item.merchant&&row.canonicalMerchant) return true;
       var text=String((item.detail||"")+" "+(item.merchant||"")).toLowerCase();
       return row.aliases.some(alias=>text.includes(alias.toLowerCase()))&&(row.variableAmount||Number(item.amount)===row.amount);
     }
