@@ -219,6 +219,28 @@
     .issuer-due { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
     .statement-due { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:2px 5px; }
     @media (max-width:430px) { .statement-due { flex-direction:column-reverse; align-items:flex-end; } }
+    .private-inbox { padding:11px 12px; }
+    .private-inbox h2 { margin:0; }
+    .private-inbox h3 { margin:12px 0 6px; font-size:.84rem; }
+    .private-inbox p { margin:5px 0; font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; }
+    .private-tools,.private-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .private-tools { margin:8px 0; }
+    .private-tools button,.private-actions button,.private-actions a,.private-import { display:inline-grid; place-items:center; min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:#1956a7; font:inherit; font-size:.77rem; font-weight:700; text-decoration:none; cursor:pointer; }
+    .private-actions button:disabled { color:#55657b; background:var(--soft); cursor:default; }
+    .private-import { position:relative; }
+    .private-import input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
+    .private-import:focus-within { outline:2px solid var(--blue); }
+    .private-inbox form label { display:block; margin:6px 0; font-size:.8rem; }
+    .private-inbox input[type="password"] { display:block; width:min(100%,310px); margin-top:3px; padding:8px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:1rem; }
+    .private-note,.private-inbox time { color:#4b5d75; font-size:.75rem; }
+    .private-feedback { display:block; margin:6px 0; color:#214f91; font-size:.8rem; }
+    .private-feedback:empty { display:none; }
+    .private-feedback.error { color:#9a3434; }
+    .private-mail { margin-top:6px; padding:8px; border:1px solid var(--line); border-radius:9px; }
+    .private-mail summary { display:list-item; min-height:0; padding:3px 0; overflow-wrap:anywhere; list-style:revert; cursor:pointer; font-size:.82rem; font-weight:700; }
+    .private-status { margin-left:5px; padding:2px 5px; border-radius:4px; background:var(--soft); color:#425877; font-size:.72rem; white-space:nowrap; }
+    .private-status.pending { background:var(--orange-soft); color:#8b4416; }
+    .private-status.done { background:var(--green-soft); color:#126246; }
   </style>
 </head>
 <body>
@@ -245,6 +267,10 @@
         <section class="update-box reference-box home-section" aria-label="최근정보">
           <h2>최근 처리</h2>
           <p id="latest-reference" aria-live="polite">최근 반영 기록 확인 중</p>
+        </section>
+        <section class="update-box private-inbox home-section" aria-labelledby="private-inbox-title">
+          <h2 id="private-inbox-title">개인 확인함</h2>
+          <div id="private-inbox-body"></div>
         </section>
       </div>
       <div data-view="assets" id="asset-section" hidden>
@@ -1573,6 +1599,278 @@
         },function(){firebaseReady=false;syncState="error";renderAll();});
       }catch(error){firebaseReady=false;syncState="offline";renderAll();}
     })();
+  </script>
+  <script>
+(function(){
+  "use strict";
+  const storageKey="finance-dashboard.private-inbox.v1";
+  const maxFileBytes=512*1024, maxVaultBytes=2*1024*1024, maxDecisionCount=5000;
+  const inbox=document.getElementById("private-inbox-body");
+  const encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
+  const statusLabels={pending:"다시 확인",held:"보류",done:"완료"};
+  const allowedStatus=value=>typeof value==="string"&&Object.hasOwn(statusLabels,value);
+  const idFormat=/^[A-Za-z0-9_-]{1,160}$/;
+  const dateFormat=/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+  const timeFormat=/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
+  const gmailFormat=/^https:\/\/mail\.google\.com\/mail\/(?:u\/\d{1,3}\/)?#(?:all|inbox|sent|spam|trash|important|starred)\/[A-Za-z0-9_-]{1,160}$/;
+  const displayTime=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  let session=null, generation=0, busy=false;
+
+  function objectWith(value,required,optional=[]){
+    return value!==null&&typeof value==="object"&&!Array.isArray(value)&&
+      required.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>required.includes(key)||optional.includes(key));
+  }
+  function validDate(value){
+    if(typeof value!=="string"||!dateFormat.test(value)) return false;
+    const timestamp=Date.parse(value+"T00:00:00Z");
+    return Number.isFinite(timestamp)&&new Date(timestamp).toISOString().slice(0,10)===value;
+  }
+  function validTime(value){
+    return typeof value==="string"&&timeFormat.test(value)&&validDate(value.slice(0,10))&&Number.isFinite(Date.parse(value));
+  }
+  function cleanText(value,max){
+    if(typeof value!=="string"||!value.trim()||value.length>max||
+       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) throw new Error("invalid");
+    return value.trim();
+  }
+  function validateSnapshot(input){
+    if(!objectWith(input,["version","checkedAt","mail","events"])||input.version!==1||!validTime(input.checkedAt)||
+       !Array.isArray(input.mail)||input.mail.length>500||!Array.isArray(input.events)||input.events.length>366) throw new Error("invalid");
+    const ids=new Set(), dates=new Set();
+    const mail=input.mail.map(row=>{
+      if(!objectWith(row,["id","title","summary","receivedAt","sourceUrl"],["status"])||
+         typeof row.id!=="string"||!idFormat.test(row.id)||ids.has(row.id)||!validTime(row.receivedAt)||
+         typeof row.sourceUrl!=="string"||!gmailFormat.test(row.sourceUrl)||
+         (Object.hasOwn(row,"status")&&!allowedStatus(row.status))) throw new Error("invalid");
+      ids.add(row.id);
+      return {id:row.id,title:cleanText(row.title,200),summary:cleanText(row.summary,1200),
+        receivedAt:row.receivedAt,sourceUrl:row.sourceUrl,status:row.status||"pending"};
+    });
+    const events=input.events.map(row=>{
+      if(!objectWith(row,["date","count"])||!validDate(row.date)||dates.has(row.date)||
+         !Number.isSafeInteger(row.count)||row.count<0) throw new Error("invalid");
+      dates.add(row.date);
+      return {date:row.date,count:row.count};
+    });
+    return {version:1,checkedAt:input.checkedAt,mail:mail,events:events};
+  }
+  function validateState(value){
+    if(!objectWith(value,["snapshot","decisions"])||!Array.isArray(value.decisions)||
+       value.decisions.length>maxDecisionCount||value.decisions.some(row=>!Array.isArray(row)||row.length!==2)) throw new Error("invalid");
+    const decisions=new Map(value.decisions);
+    if(decisions.size!==value.decisions.length||[...decisions].some(([id,status])=>
+      typeof id!=="string"||!idFormat.test(id)||!allowedStatus(status))) throw new Error("invalid");
+    return {snapshot:value.snapshot===null?null:validateSnapshot(value.snapshot),decisions:decisions};
+  }
+  function encode64(bytes){
+    let result="";
+    for(let offset=0;offset<bytes.length;offset+=8192) result+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
+    return btoa(result);
+  }
+  function decode64(value){
+    if(typeof value!=="string"||value.length>Math.ceil(maxVaultBytes*4/3)+4||!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) throw new Error("invalid");
+    return Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+  }
+  async function deriveKey(password,salt){
+    const material=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveKey"]);
+    return crypto.subtle.deriveKey({name:"PBKDF2",salt:salt,iterations:600000,hash:"SHA-256"},material,
+      {name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  }
+  async function seal(state,key,salt){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const plain=encoder.encode(JSON.stringify({snapshot:state.snapshot,decisions:[...state.decisions]}));
+    if(plain.length+16>maxVaultBytes) throw new Error("invalid");
+    const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,plain);
+    return JSON.stringify({version:1,salt:encode64(salt),iv:encode64(iv),data:encode64(new Uint8Array(encrypted))});
+  }
+  async function unseal(raw,password){
+    const vault=JSON.parse(raw);
+    if(!objectWith(vault,["version","salt","iv","data"])||vault.version!==1) throw new Error("invalid");
+    const salt=decode64(vault.salt), iv=decode64(vault.iv);
+    if(salt.length!==16||iv.length!==12) throw new Error("invalid");
+    const key=await deriveKey(password,salt);
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:iv},key,decode64(vault.data));
+    return {key:key,salt:salt,raw:raw,state:validateState(JSON.parse(decoder.decode(plain)))};
+  }
+  function lock(message){
+    generation++;
+    busy=false;
+    session=null;
+    render(message);
+  }
+  function readVault(){
+    return localStorage.getItem(storageKey);
+  }
+  async function saveState(state,message){
+    const active=session, ticket=generation;
+    if(!active||busy) return;
+    busy=true;
+    try{
+      const raw=await seal(state,active.key,active.salt);
+      if(ticket!==generation) return;
+      if(readVault()!==active.raw){lock("다른 탭에서 변경했습니다. 다시 열어 주세요.");return;}
+      localStorage.setItem(storageKey,raw);
+      session={key:active.key,salt:active.salt,raw:raw,state:state};
+      render(message);
+    }catch(error){
+      if(ticket===generation) feedback("이 브라우저에 저장하지 못했습니다.",true);
+    }finally{
+      if(ticket===generation) busy=false;
+    }
+  }
+  function feedback(message,error=false){
+    const field=inbox.querySelector(".private-feedback");
+    field.textContent=message||"";
+    field.classList.toggle("error",error);
+  }
+  function button(label,action){
+    const control=make("button","",label);
+    control.type="button";
+    control.addEventListener("click",action);
+    return control;
+  }
+  function passwordInput(label,autocomplete){
+    const field=make("label","",label), input=make("input");
+    input.type="password"; input.required=true; input.autocomplete=autocomplete; input.maxLength=256;
+    field.append(input);
+    return {field:field,input:input};
+  }
+  function renderLocked(raw){
+    const create=raw===null, form=make("form"), auth=passwordInput("암호",create?"new-password":"current-password");
+    const confirm=create?passwordInput("암호 확인","new-password"):null;
+    const controls=make("div","private-tools"), submit=make("button","",create?"잠금 설정":"잠금 해제");
+    submit.type="submit";
+    if(create) auth.input.minLength=confirm.input.minLength=8;
+    form.append(auth.field);
+    if(confirm) form.append(confirm.field);
+    controls.append(submit); form.append(controls);
+    inbox.append(make("p","private-note",create?"이 브라우저에서만 사용할 8자 이상 암호를 설정하세요.":"암호를 입력해 메일과 일정을 확인하세요."),form);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(busy) return;
+      let password=auth.input.value;
+      if(create&&(password.length<8||password!==confirm.input.value)){
+        feedback("암호가 서로 일치하는지 확인해 주세요.",true);return;
+      }
+      auth.input.value="";
+      if(confirm) confirm.input.value="";
+      busy=true; submit.disabled=true;
+      const ticket=generation;
+      try{
+        let next;
+        if(create){
+          const salt=crypto.getRandomValues(new Uint8Array(16));
+          const key=await deriveKey(password,salt);
+          const state={snapshot:null,decisions:new Map()};
+          next={key:key,salt:salt,state:state,raw:await seal(state,key,salt)};
+        }else{
+          next=await unseal(raw,password);
+        }
+        if(ticket!==generation) return;
+        if(readVault()!==raw){lock("다른 탭에서 변경했습니다. 다시 열어 주세요.");return;}
+        if(create) localStorage.setItem(storageKey,next.raw);
+        session=next;
+        render(create?"잠금을 설정했습니다. JSON을 가져오세요.":"");
+      }catch(error){
+        if(ticket===generation) feedback(create?"잠금을 설정하지 못했습니다.":"암호를 확인해 주세요. 저장된 자료를 열 수 없습니다.",true);
+      }finally{
+        password="";
+        if(ticket===generation){busy=false;submit.disabled=false;}
+      }
+    });
+  }
+  function renderMail(snapshot,decisions,openId){
+    const mail=[...snapshot.mail].sort((a,b)=>Date.parse(b.receivedAt)-Date.parse(a.receivedAt));
+    const heading=make("h3","","메일");
+    inbox.append(heading);
+    if(!mail.length) inbox.append(make("p","private-note","가져온 메일이 없습니다."));
+    for(const row of mail){
+      const status=decisions.get(row.id)||row.status;
+      const card=make("details","private-mail"), title=make("summary");
+      card.dataset.mailId=row.id;
+      card.open=row.id===openId;
+      title.append(document.createTextNode(row.title),make("span","private-status "+status,status==="pending"?"확인 필요":statusLabels[status]));
+      const received=make("time","",displayTime.format(new Date(row.receivedAt)));
+      received.dateTime=row.receivedAt;
+      const actions=make("div","private-actions");
+      for(const [value,label] of Object.entries(statusLabels)){
+        const control=button(label,()=>{
+          if(!session) return;
+          const next=new Map(session.state.decisions);
+          if(!next.has(row.id)&&next.size>=maxDecisionCount){feedback("처리 상태 저장 한도에 도달했습니다.",true);return;}
+          next.set(row.id,value);
+          saveState({snapshot:session.state.snapshot,decisions:next},"메일 처리 상태를 저장했습니다.");
+        });
+        control.disabled=value===status;
+        actions.append(control);
+      }
+      const link=make("a","","Gmail 원문");
+      link.href=row.sourceUrl; link.target="_blank"; link.rel="noopener noreferrer";
+      actions.append(link);
+      card.append(title,received,make("p","",row.summary),actions);
+      inbox.append(card);
+    }
+  }
+  function renderUnlocked(openId){
+    const controls=make("div","private-tools"), label=make("label","private-import","JSON 가져오기");
+    const input=make("input");
+    input.type="file"; input.accept=".json,application/json";
+    input.addEventListener("change",async ()=>{
+      const file=input.files[0], ticket=generation, active=session;
+      input.value="";
+      if(!file||!active||busy) return;
+      let snapshot;
+      try{
+        if(file.size===0||file.size>maxFileBytes) throw new Error("invalid");
+        snapshot=validateSnapshot(JSON.parse(decoder.decode(await file.arrayBuffer())));
+      }catch(error){
+        if(ticket===generation) feedback("파일을 읽지 못했습니다. 개인 확인함 형식의 JSON인지 확인해 주세요.",true);
+        return;
+      }
+      if(ticket!==generation||session!==active) return;
+      await saveState({snapshot:snapshot,decisions:active.state.decisions},"가져오기를 완료했습니다.");
+    });
+    label.append(input);
+    controls.append(label,button("잠금",()=>lock("잠갔습니다.")));
+    inbox.append(controls);
+    const {snapshot,decisions}=session.state;
+    if(!snapshot){inbox.append(make("p","private-note","가져온 메일과 일정이 없습니다."));return;}
+    const checked=make("time","",displayTime.format(new Date(snapshot.checkedAt)));
+    checked.dateTime=snapshot.checkedAt;
+    const stamp=make("p","private-note");
+    stamp.append(document.createTextNode("확인 시각 "),checked);
+    inbox.append(stamp);
+    if(snapshot.events.length){
+      const list=make("ul","home-schedule");
+      for(const row of [...snapshot.events].sort((a,b)=>a.date.localeCompare(b.date))){
+        const line=make("li"), date=make("time","",row.date);
+        date.dateTime=row.date; line.append(date,make("span","",row.count.toLocaleString("ko-KR")+"건"));list.append(line);
+      }
+      inbox.append(make("h3","","일정"),list);
+    }
+    renderMail(snapshot,decisions,openId);
+  }
+  function render(message){
+    const openId=session?inbox.querySelector(".private-mail[open]")?.dataset.mailId:null;
+    inbox.replaceChildren();
+    const output=make("output","private-feedback"); output.setAttribute("aria-live","polite");
+    inbox.append(output);
+    try{
+      const raw=readVault();
+      if(!window.isSecureContext||!window.crypto?.subtle) throw new Error("unavailable");
+      if(session) renderUnlocked(openId);
+      else renderLocked(raw);
+      feedback(message);
+    }catch(error){
+      feedback("이 브라우저에서는 잠금 저장을 사용할 수 없습니다.",true);
+    }
+  }
+  window.addEventListener("storage",event=>{
+    if(event.key===storageKey||event.key===null) lock("브라우저 저장 내용이 바뀌었습니다.");
+  });
+  window.addEventListener("pagehide",()=>{if(session||busy) lock();});
+  render();
+})();
   </script>
 </body>
 </html>
