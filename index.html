@@ -572,16 +572,41 @@
       var text=String((item.detail||"")+" "+(item.merchant||"")).toLowerCase();
       return row.aliases.some(alias=>text.includes(alias.toLowerCase()))&&(row.variableAmount||Number(item.amount)===row.amount);
     }
-    function naverExpenseLabel(item){
+    function naverSchedulePayments(items,month){
+      var rows=FIXED_EXPENSES.filter(row=>!row.firstMonth||month>=row.firstMonth);
+      var known=new Set(), candidates=new Map();
+      for(var item of items){
+        if(transactionMonth(item)!==month||item.status==="cancelled"||!affectsCardTotal(item)||billedAmount(item)<=0) continue;
+        var direct=rows.filter(row=>matchesFixedExpense(row,item));
+        direct.forEach(row=>known.add(row.id));
+        if(direct.length||item.detail||item.status!=="approved"||item.recordType!=="transaction") continue;
+        var day=Number(item.date.slice(3)), amount=billedAmount(item);
+        var matches=rows.filter(function(row){
+          if(row.variableAmount||row.amount!==amount) return false;
+          var days=row.day.split("~").map(Number);
+          return day>=days[0]&&day<=days[days.length-1];
+        });
+        if(matches.length!==1) continue;
+        var id=matches[0].id;
+        if(!candidates.has(id)) candidates.set(id,[]);
+        candidates.get(id).push(item);
+      }
+      return new Map([...candidates].filter(([id,items])=>!known.has(id)&&items.length===1).map(([id,items])=>[id,items[0]]));
+    }
+    function naverExpenseLabel(item,key){
       var matches=FIXED_EXPENSES.filter(row=>matchesFixedExpense(row,item));
-      return matches.length===1?matches[0].label:"";
+      if(matches.length) return matches.length===1?matches[0].label:"";
+      var cycle=itemCycle(item), month=transactionMonth(item);
+      if(!key||!cycle||cycle<=BILLING_CYCLE||month!==shiftMonth(cycle.slice(0,7),-1)) return "";
+      var scheduled=naverSchedulePayments(billingItems("naver",cycle),month);
+      return FIXED_EXPENSES.find(row=>scheduled.get(row.id)?.key===key)?.label||"";
     }
     function editableLedgerRow(key,kind,item){
       var saved=records.transactions[key];
       var base=Object.assign({recordType:"transaction",status:"approved",questionRequired:false,resolved:true,ledgerKind:kind},item);
       return Object.assign(base,saved?.ledgerKind===kind?saved:{},{key:key});
     }
-    function fixedPayment(row,month,cycle,items,used){
+    function fixedPayment(row,month,cycle,items,used,scheduled){
       var days=row.day.split("~").map(Number);
       function dayDistance(item){
         var day=Number(item.date.slice(3));
@@ -591,6 +616,10 @@
         if(used.has(item)||item.affectsBill===false||transactionMonth(item)!==month||item.status==="cancelled"||Number(item.amount)<=0) return false;
         return matchesFixedExpense(row,item);
       }).sort(function(a,b){return dayDistance(a)-dayDistance(b);})[0];
+      if(!live){
+        var fallback=scheduled?.get(row.id);
+        if(fallback&&!used.has(fallback)) live=fallback;
+      }
       if(live){used.add(live);return {checked:true,date:live.date,amount:billedAmount(live),item:live};}
       if(cycle===BILLING_CYCLE&&row.paid){
         var item=editableLedgerRow("naver-fixed-"+cycle+"-"+row.id,"fixed",{
@@ -708,9 +737,10 @@
     function signedWon(value){return (value<0?"−":"")+won(value);}
     function naverBenefitSpend(month){
       if(Object.hasOwn(NAVER_CONFIRMED_BENEFIT_SPEND,month)) return NAVER_CONFIRMED_BENEFIT_SPEND[month];
-      var total=0;
-      Object.values(effectiveTransactions()).forEach(function(item){
-        if(item.cardId!=="naver"||item.includedInBase===true||transactionMonth(item)!==month||(item.recordType&&item.recordType!=="transaction")||item.affectsBenefit===false) return;
+      var total=0, cycle=shiftMonth(month,1)+"-10";
+      var mobileKey=cycle>BILLING_CYCLE?naverSchedulePayments(billingItems("naver",cycle),month).get("mobile")?.key:null;
+      Object.entries(effectiveTransactions()).forEach(function([key,item]){
+        if(key===mobileKey||item.cardId!=="naver"||item.includedInBase===true||transactionMonth(item)!==month||(item.recordType&&item.recordType!=="transaction")||item.affectsBenefit===false) return;
         var description=(item.merchant||"")+" "+(item.detail||"");
         if(/도시가스|전기\s*요금|관리비|세금|공과금/.test(description)) return;
         var mobileBill=/휴대폰\s*요금|(?:SKT|SK텔레콤)\s*(?:\d{1,2}\s*월|자동\s*(?:납부|이체)|이동통신\s*요금)/i.test(description);
@@ -730,7 +760,7 @@
     }
     function needsDetailReview(key,item){
       if(!usesSmsReview(key,item)||item.recordType!=="transaction"||item.status!=="approved"||item.detail||!affectsCardTotal(item)) return false;
-      if(item.cardId==="naver") return !naverExpenseLabel(item);
+      if(item.cardId==="naver") return !naverExpenseLabel(item,key);
       return ["shinhan","hyundai_mine","samsung"].includes(item.cardId);
     }
     function statementChecks(){
@@ -938,9 +968,10 @@
       if(card.id==="naver"&&cycle>=BILLING_CYCLE){
         var checks=make("ul","checks");
         var checkMonth=shiftMonth(cycle.slice(0,7),-1), fixedItems=new Set();
+        var scheduled=cycle>BILLING_CYCLE?naverSchedulePayments(items,checkMonth):null;
         FIXED_EXPENSES.forEach(function(row){
           if(row.firstMonth&&checkMonth<row.firstMonth) return;
-          var currentMonth=Number(checkMonth.slice(5)),state=fixedPayment(row,checkMonth,cycle,items,fixedItems),checked=state.checked;
+          var currentMonth=Number(checkMonth.slice(5)),state=fixedPayment(row,checkMonth,cycle,items,fixedItems,scheduled),checked=state.checked;
           var usageMonth=row.previousMonth?(currentMonth===1?12:currentMonth-1):currentMonth;
           var month=usageMonth+"월 "+(row.previousMonth?"사용분":""),paymentDate=state.date;
           var li=make("li",checked?"":"pending-row"); var input=document.createElement("input"); input.type="checkbox"; input.checked=checked; input.disabled=true;
@@ -1082,7 +1113,7 @@
         var transitDebit=tx.cardId==="kbank"&&tx.recordType==="scheduled_debit";
         if(!transitDebit&&((tx.recordType&&tx.recordType!=="transaction")||tx.status==="cancelled"||!affectsCardTotal(tx))) continue;
         var content=expenseMemo(tx.detail);
-        if(!content&&tx.cardId==="naver") content=naverExpenseLabel(tx);
+        if(!content&&tx.cardId==="naver") content=naverExpenseLabel(tx,key);
         var at=[tx.updatedAt,tx.createdAt,tx.receivedAt].find(value=>Number.isFinite(value)&&value>0&&value<=8640000000000000);
         consider(at,card,billedAmount(tx),content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요");
       }
@@ -1268,9 +1299,14 @@
       return row;
     }
     function driverPremiumProgress(expense,month){
-      var confirmed=new Set(Object.values(effectiveTransactions())
-        .filter(item=>item.cardId==="naver"&&item.status==="approved"&&affectsCardTotal(item)&&billedAmount(item)>0&&matchesFixedExpense(expense,item))
-        .map(transactionMonth).filter(Boolean));
+      var approvals=Object.values(effectiveTransactions()).filter(item=>
+        item.cardId==="naver"&&item.status==="approved"&&affectsCardTotal(item)&&billedAmount(item)>0);
+      var confirmed=new Set(approvals.filter(item=>matchesFixedExpense(expense,item)).map(transactionMonth).filter(Boolean));
+      for(var candidate of new Set(approvals.map(transactionMonth).filter(Boolean))){
+        if(candidate<=BASE_MONTH||candidate>month||candidate>"2029-06"||confirmed.has(candidate)) continue;
+        var cycle=shiftMonth(candidate,1)+"-10";
+        if(naverSchedulePayments(billingItems("naver",cycle),candidate).has(expense.id)) confirmed.add(candidate);
+      }
       if(expense.paid) confirmed.add(BASE_MONTH);
       var extra=[...confirmed].filter(value=>value>"2026-04"&&value<=month&&value<="2029-06").length;
       var paid=Math.min(60,22+extra);
@@ -1288,10 +1324,11 @@
       var own=document.getElementById("insurance-info"), child=document.getElementById("insurance-child-info");
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var items=billingItems("naver",activeCycle), used=new Set();
+      var scheduled=activeCycle>BILLING_CYCLE?naverSchedulePayments(items,month):null;
       document.getElementById("insurance-period").textContent=Number(month.slice(5))+"월 보험료";
       function premium(id){
         var expense=FIXED_EXPENSES.find(row=>row.id===id);
-        var payment=fixedPayment(expense,month,activeCycle,items,used);
+        var payment=fixedPayment(expense,month,activeCycle,items,used,scheduled);
         var status=payment.checked?{tone:"paid",text:payment.date+" 결제 완료"}:
           activeCycle<BILLING_CYCLE?{tone:"",text:"결제 기록 없음"}:{tone:"pending",text:payment.date+" 결제 예정"};
         return {expense:expense,amount:payment.amount,status:status,checked:payment.checked};
@@ -1307,8 +1344,12 @@
       var life=insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),
         lifeStatus,"2032.11 납입 종료",lifeProgress);
       var medicalCurrentCycle=shiftMonth(currentMonth,1)+"-10";
-      var medicalCurrentPaid=month===currentMonth?medical.checked:month>currentMonth&&
-        fixedPayment(medical.expense,currentMonth,medicalCurrentCycle,billingItems("naver",medicalCurrentCycle),new Set()).checked;
+      var medicalCurrentPaid=month===currentMonth&&medical.checked;
+      if(month>currentMonth){
+        var currentItems=billingItems("naver",medicalCurrentCycle);
+        var currentSchedule=medicalCurrentCycle>BILLING_CYCLE?naverSchedulePayments(currentItems,currentMonth):null;
+        medicalCurrentPaid=fixedPayment(medical.expense,currentMonth,medicalCurrentCycle,currentItems,new Set(),currentSchedule).checked;
+      }
       var medicalThrough=month<currentMonth?month:medicalCurrentPaid?currentMonth:shiftMonth(currentMonth,-1);
       var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
       if(month<"2024-07") remaining=60;
