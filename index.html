@@ -489,7 +489,7 @@
         var cancelled=item.status==="cancelled"&&usesSmsReview(entry[0],item);
         if(cancelled||item.excludedFromDashboard===true) delete visible[entry[0]];
         if(!cancelled&&(item.status!=="approved"||Number(item.amount)<=0||item.includedInBase===true||!affectsCardTotal(item))) continue;
-        var key=matchKey(item);
+        var key=matchKey(item,cancelled&&item.cancellationScope==="hyundai"?"hyundai_unattributed":item.cardId);
         if(!key){if(cancelled&&!item.cancellationReviewed) unmatched.push(entry);continue;}
         addMatch(cancelled?cancellations:approvals,key,entry);
         if(!cancelled&&["naver","hyundai_mine","hyundai_mom"].includes(item.cardId)){
