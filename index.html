@@ -243,26 +243,29 @@
     .private-status.done { background:var(--green-soft); color:#126246; }
 
     #gmail-home [hidden] { display:none!important; }
-    #gmail-home .gmail-tools,#gmail-home .gmail-meta { display:flex; flex-wrap:wrap; align-items:center; gap:5px 8px; }
-    #gmail-home .gmail-tools { margin:8px 0; }
-    #gmail-home select,#gmail-home button,#gmail-home .gmail-link { min-height:44px; padding:6px 9px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:#1956a7; font:inherit; font-size:.83rem; font-weight:700; }
-    #gmail-home select { font-size:1rem; }
-    #gmail-home button:disabled { color:#526477; background:var(--soft); cursor:default; }
-    #gmail-home .gmail-link { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
-    #gmail-home .gmail-row { margin:7px 0; padding:9px; border:1px solid var(--line); border-radius:10px; }
-    #gmail-home .gmail-row h2 { font-size:.94rem; overflow-wrap:anywhere; }
-    #gmail-home .gmail-meta,#gmail-home .gmail-feedback { color:#4b5d75; font-size:.78rem; overflow-wrap:anywhere; }
+    .gmail-header,.gmail-tools { display:flex; align-items:center; gap:6px; }
+    .gmail-header { justify-content:space-between; }
+    .gmail-header h2 { flex:1; }
+    .gmail-tools { flex-wrap:wrap; margin:4px 0; }
+    #gmail-home button,#gmail-home .gmail-link { min-height:44px; padding:5px 10px; border:0; border-radius:9px; background:var(--soft); color:#244566; font:inherit; font-size:.8rem; font-weight:700; }
+    #gmail-home button:disabled { opacity:.52; cursor:default; }
+    #gmail-home .gmail-link { display:inline-flex; align-items:center; text-decoration:none; }
+    #gmail-home .gmail-done { background:#e7f1ff; color:#1956a7; }
+    #gmail-home .gmail-delete { color:#a23937; }
+    .gmail-row { padding:12px 0; border-bottom:1px solid var(--line); }
+    .gmail-row:last-child { border-bottom:0; }
+    .gmail-row h3,.gmail-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #gmail-home .gmail-row h3 { margin:0; font-size:.92rem; }
+    #gmail-home .gmail-summary { color:#4b5d75; margin:3px 0 8px; font-size:.78rem; }
+    .gmail-row-actions { display:flex; gap:5px; justify-content:flex-end; }
+    #gmail-home .gmail-feedback,.gmail-empty { color:#4b5d75; font-size:.76rem; }
     #gmail-home .gmail-feedback:empty { display:none; }
     #gmail-home .gmail-feedback.error { color:#963024; }
-    #gmail-home .gmail-badge { display:inline-block; margin:3px 4px 0 0; padding:1px 6px; border-radius:5px; background:var(--soft); color:#455873; font-size:.72rem; font-weight:700; }
-    #gmail-home .gmail-badge.pending { background:var(--orange-soft); color:#8b4416; }
-    #gmail-home .gmail-badge.done { background:var(--green-soft); color:#126246; }
-    #gmail-home .gmail-row-actions,#gmail-home .gmail-row-controls { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
-    #gmail-home .gmail-row-actions button { flex:1 1 28%; }
-    #gmail-home .gmail-details { margin-top:7px; padding:7px; border-radius:8px; background:var(--soft); }
-    #gmail-home .gmail-details h3 { margin:7px 0 2px; }
-    #gmail-home .gmail-details p { white-space:pre-wrap; }
-    #gmail-home #gmail-more { width:100%; }
+    .gmail-count { color:#1956a7; font-weight:800; font-size:.83rem; }
+    #gmail-home details summary { min-height:32px; padding:0; color:#4b5d75; font-size:.75rem; }
+    .gmail-import { margin-top:7px; padding:0; }
+    .gmail-import summary { min-height:44px; padding:6px 11px; }
+    .gmail-import #private-inbox-body { padding:0 11px 8px; }
   </style>
 </head>
 <body>
@@ -291,33 +294,30 @@
           <p id="latest-reference" aria-live="polite">최근 반영 기록 확인 중</p>
         </section>
         <section id="gmail-home" class="update-box private-inbox home-section" aria-labelledby="gmail-home-title">
-          <h2 id="gmail-home-title">Gmail 받은 메일</h2>
-          <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 메일과 연결 토큰은 연결 중 브라우저 메모리에만 둡니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
+          <div class="gmail-header">
+            <h2 id="gmail-home-title">확인할 메일</h2>
+            <span id="gmail-count" class="gmail-count" aria-live="polite"></span>
+            <button id="gmail-refresh" type="button" hidden>새로고침</button>
+          </div>
           <p id="gmail-connection" class="gmail-feedback" role="status"></p>
           <div class="gmail-tools">
             <button id="gmail-connect" type="button" disabled>Google 계정으로 연결</button>
-            <button id="gmail-disconnect" type="button" hidden>이 화면에서 연결 종료</button>
+            <button id="gmail-disconnect" type="button" hidden>연결 종료</button>
           </div>
           <div id="gmail-contents" hidden>
-            <p id="gmail-checked" class="gmail-feedback"></p>
-            <div class="gmail-tools">
-              <label for="gmail-filter">보기</label>
-              <select id="gmail-filter">
-                <option value="all">전체</option><option value="unread">읽지 않음</option>
-                <option value="attachment">첨부 있음</option><option value="pending">확인 필요</option>
-                <option value="held">보류</option><option value="done">완료</option>
-              </select>
-              <button id="gmail-refresh" type="button">새로고침</button>
-            </div>
-            <p id="gmail-list-feedback" class="gmail-feedback" role="status"></p>
-            <div id="gmail-mail-list" aria-label="받은 메일 목록"></div>
-            <button id="gmail-more" type="button" hidden>이전 메일 더 보기</button>
+            <p id="gmail-scan-status" class="gmail-feedback" role="status"></p>
+            <p id="gmail-action-status" class="gmail-feedback" role="status"></p>
+            <div id="gmail-mail-list" aria-label="확인할 메일 목록"></div>
           </div>
+          <details>
+            <summary>데이터 사용 안내</summary>
+            <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 메일과 연결 토큰은 연결 중 브라우저 메모리에만 둡니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
+          </details>
         </section>
-        <section class="update-box private-inbox home-section" aria-labelledby="private-inbox-title">
-          <h2 id="private-inbox-title">개인 확인함</h2>
+        <details class="update-box private-inbox gmail-import home-section">
+          <summary><span id="private-inbox-title">개인 자료 가져오기</span><span class="toggle" aria-hidden="true"></span></summary>
           <div id="private-inbox-body"></div>
-        </section>
+        </details>
       </div>
       <div data-view="assets" id="asset-section" hidden>
         <section id="summary" class="summary" aria-label="핵심 현황"></section>
@@ -1889,32 +1889,39 @@
   <script>
 (function(){
   "use strict";
-  const list=document.getElementById("gmail-mail-list"), filter=document.getElementById("gmail-filter");
-  const refresh=document.getElementById("gmail-refresh"), more=document.getElementById("gmail-more");
-  const checked=document.getElementById("gmail-checked"), listFeedback=document.getElementById("gmail-list-feedback");
-  const statusLabels={pending:"확인 필요",held:"보류",done:"완료"};
-  const actionLabels={held:"보류",done:"완료",pending:"다시 확인"};
-  const detailKinds={"calendar-candidate":"calendar","statement-candidate":"statement"};
-  const dateFormat=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",dateStyle:"medium",timeStyle:"short"});
-  const gmailLink=/^https:\/\/mail\.google\.com\/mail\/(?:u\/\d{1,3}\/)?#(?:all|inbox|sent|spam|trash|important|starred)\/[A-Za-z0-9_-]{1,200}$/;
-  const calendarHome="https://calendar.naver.com/";
-  const items=new Map(), opened=new Set(), details=new Map(), actions=new Map();
-  let token=null, ready=false, loading=false, listError="", lastSyncAt=0, detailSequence=0;
-
+  const list=document.getElementById("gmail-mail-list"), refresh=document.getElementById("gmail-refresh");
+  const count=document.getElementById("gmail-count"), scanStatus=document.getElementById("gmail-scan-status");
+  const actionStatus=document.getElementById("gmail-action-status");
+  const dateFormat=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const items=new Map(), reviewed=new Set(), pending=new Set(), retired=new Set();
+  let token=null, scanning=false, scanFinished=false, scanError="", lastSyncAt=0, nextReadAt=0;
+  let scanStartedAt=0, lastScanStartedAt=0, after=0;
+  function showTime(value){return dateFormat.format(new Date(value));}
+  function element(tag,text,cls){
+    const node=document.createElement(tag);
+    if(text!==undefined) node.textContent=text;
+    if(cls) node.className=cls;
+    return node;
+  }
+  function makeButton(label,action,cls){
+    const node=element("button",label,cls);
+    node.type="button"; node.addEventListener("click",action);
+    return node;
+  }
   const config={clientId:"245490835754-vh8vokd205nqa9mdm27n4h18t5u58hrh.apps.googleusercontent.com",ownerMailboxSha256:"85cbd6928e852619794853d298756e771c79ccc15c97e06bd81e73d0356ca699"};
   const gmailScope="https://www.googleapis.com/auth/gmail.modify";
   const apiBase="https://gmail.googleapis.com/gmail/v1/users/me";
   const mailQuery="in:anywhere -in:drafts {in:inbox -in:sent}";
-  const dashboardLabels={held:"대시보드/보류",done:"대시보드/완료"};
+  const doneLabel="대시보드/완료";
   const connect=document.getElementById("gmail-connect"), disconnect=document.getElementById("gmail-disconnect");
   const connection=document.getElementById("gmail-connection"), contents=document.getElementById("gmail-contents");
   let access=null, expirationTimer=null, sdkReady=false, authVersion=0, authGeneration=0, labelUpdates=Promise.resolve();
   const validConfig=/^[A-Za-z0-9-]+\.apps\.googleusercontent\.com$/.test(config.clientId)&&
     /^[a-f0-9]{64}$/.test(config.ownerMailboxSha256);
 
-  async function requestJson(url,token,body){
-    const init={headers:{Authorization:"Bearer "+token},cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"};
-    if(body){init.method="POST";init.headers["Content-Type"]="application/json";init.body=JSON.stringify(body);}
+  async function requestJson(url,token,body,method=body?"POST":"GET"){
+    const init={method:method,headers:{Authorization:"Bearer "+token},cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"};
+    if(body){init.headers["Content-Type"]="application/json";init.body=JSON.stringify(body);}
     const response=await fetch(url,init);
     if(!response.ok){const error=new Error("google_request_failed");error.status=response.status;throw error;}
     return response.json();
@@ -1925,9 +1932,11 @@
     labelUpdates=Promise.resolve();
     contents.hidden=true; disconnect.hidden=true; connect.hidden=false; connect.disabled=!sdkReady;
     connection.textContent=message;
-    items.clear(); opened.clear(); details.clear(); actions.clear();
-    loading=false; ready=false; token=null; listError=""; lastSyncAt=0; checked.textContent="";
-    list.replaceChildren(); showListFeedback(0); updateToolbar();
+    items.clear(); reviewed.clear(); retired.clear(); pending.clear();
+    scanning=false; scanFinished=false; token=null; scanError=""; lastSyncAt=0; nextReadAt=0;
+    scanStartedAt=0; lastScanStartedAt=0; after=0;
+    refresh.hidden=true; actionStatus.textContent="";
+    list.replaceChildren(); showStatus();
   }
   async function acceptToken(value,version){
     if(version!==authVersion) return;
@@ -1947,9 +1956,9 @@
       access={token:value.access_token,expiresAt:Date.now()+expiry};
       authGeneration++;
       expirationTimer=window.setTimeout(()=>clearSession("연결 시간이 끝났습니다. Gmail을 다시 연결해 주세요."),expiry);
-      connection.textContent="Gmail에 연결되었습니다.";
-      connect.hidden=true; disconnect.hidden=false; contents.hidden=false;
-      loadPage(true);
+      connection.textContent="";
+      connect.hidden=true; disconnect.hidden=false; contents.hidden=false; refresh.hidden=false;
+      scanMail(true);
     }catch(error){
       if(version===authVersion) clearSession("Gmail 연결을 완료하지 못했습니다. 승인한 권한과 계정을 확인해 주세요.");
     }
@@ -1983,11 +1992,11 @@
       }catch(error){if(version===authVersion) clearSession("Google 계정 연결을 시작하지 못했습니다.");}
     });
   }
-  async function gmail(path,body){
+  async function gmail(path,body,method){
     const active=access;
     if(!active||Date.now()>=active.expiresAt) throw new Error("disconnected");
     try{
-      const value=await requestJson(apiBase+path,active.token,body);
+      const value=await requestJson(apiBase+path,active.token,body,method);
       if(access!==active) throw new Error("disconnected");
       return value;
     }catch(error){
@@ -2004,310 +2013,210 @@
     return headers.find(row=>row.name?.toLowerCase()===name.toLowerCase())?.value||"";
   }
   async function getLabels(){return (await gmail("/labels")).labels||[];}
-  function toState(message,labels){
-    const ids=new Set(message.labelIds||[]);
-    const names=labels.filter(label=>ids.has(label.id)).map(label=>label.name);
-    const status=names.includes(dashboardLabels.done)?"done":names.includes(dashboardLabels.held)?"held":"pending";
-    return {id:message.id,read:!ids.has("UNREAD"),labels:names,status:status};
-  }
-  async function listMail(pageToken){
-    const query=new URLSearchParams({q:mailQuery,includeSpamTrash:"true",maxResults:"12"});
-    if(pageToken) query.set("pageToken",pageToken);
-    const [page,labels]=await Promise.all([gmail("/messages?"+query),getLabels()]);
-    const params=new URLSearchParams({format:"metadata"});
-    for(const name of ["From","Subject","Content-Type"]) params.append("metadataHeaders",name);
-    const messages=await Promise.all((page.messages||[]).map(row=>gmail(messagePath(row.id)+"?"+params)));
-    const items=messages.map(message=>({
-      ...toState(message,labels),sender:header(message,"From"),title:header(message,"Subject"),
-      receivedAt:new Date(Number(message.internalDate)).toISOString(),
-      sourceUrl:"https://mail.google.com/mail/u/0/#all/"+message.id,
-      hasAttachment:/^multipart\/mixed/i.test(header(message,"Content-Type"))
-    }));
-    return {items:items,nextPageToken:page.nextPageToken||null,checkedAt:new Date().toISOString()};
-  }
-  function summarize(message,plain){
-    const title=header(message,"Subject").trim();
-    const text=(plain||message.snippet||"").replace(/\s+/g," ").trim();
-    const result={summary:text?"본문 발췌 · "+text.slice(0,220):null,nextAction:"원문 확인",kind:"message"};
-    const deadline=text.match(/(?:제출\s*기한|마감(?:일)?|회신\s*기한|신청\s*기한)\s*[:：]?\s*(20\d\d[년.\/-]\s*\d{1,2}[월.\/-]\s*\d{1,2}일?)/);
-    result.deadline=deadline?deadline[1]:null;
-    if(/명세서.*신청|신청.*명세서|회원정보.*변경/.test(title)){
-      result.nextAction="신청 또는 변경 내용 확인";
-    }else if(/명세서|이용대금|billing statement/i.test(title)){
-      result.kind="statement-candidate"; result.nextAction="정기 청구서인지 확인하고 결제 회차 대조";
-    }else if(/예약\s*(확정|변경|취소)|booking (confirmation|change|cancellation)|체크인|탑승권|약속/i.test(title)){
-      result.kind="calendar-candidate"; result.nextAction="원문의 날짜와 기존 캘린더 일정 확인";
-      result.calendarUrl=calendarHome;
-    }else if(deadline||/회신|제출|답변 요청/.test(title)){
-      result.nextAction="요청 내용과 명시된 기한 확인";
-    }
-    return result;
-  }
-  async function getMailDetail(id){
-    const message=await gmail(messagePath(id)+"?format=full");
-    const attachments=[], excerpts=[];
-    function collect(part){
-      if(!part) return;
-      if(part.filename){
-        attachments.push({name:part.filename,mimeType:part.mimeType||""});
-        return;
-      }
+  function readContent(message){
+    const plain=[], html=[];
+    function visit(part){
+      if(!part||part.filename||plain.length>=3) return;
       const data=part.body?.data;
-      if(part.mimeType==="text/plain"&&typeof data==="string"&&data.length<=90000&&excerpts.length<3){
+      if(typeof data==="string"&&data.length<=90000&&["text/plain","text/html"].includes(part.mimeType)){
         try{
           const base64=data.replace(/-/g,"+").replace(/_/g,"/");
           const bytes=Uint8Array.from(atob(base64),char=>char.charCodeAt(0));
           const charset=header({payload:part},"Content-Type").match(/charset="?([-a-zA-Z0-9_]+)/)?.[1];
-          excerpts.push(new TextDecoder(charset||"utf-8").decode(bytes).slice(0,5000));
+          const text=new TextDecoder(charset||"utf-8").decode(bytes).slice(0,12000);
+          if(part.mimeType==="text/plain") plain.push(text);
+          else if(html.length<2) html.push(text
+            .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi," ")
+            .replace(/<!--[\s\S]*?-->|<[^>]*>/g," ")
+            .replace(/&(?:nbsp|amp|lt|gt|quot);/gi," "));
         }catch(_){}
       }
-      (part.parts||[]).forEach(collect);
+      (part.parts||[]).forEach(visit);
     }
-    collect(message.payload);
-    return {id:id,attachments:attachments,...summarize(message,excerpts.join(" ").trim())};
+    visit(message.payload);
+    return (plain.join(" ").trim()||html.join(" ").trim()||message.snippet||"").replace(/\s+/g," ").trim();
   }
-  async function writeMailAction(id,action){
-    if(!Object.hasOwn(actionLabels,action)) throw new Error("invalid_action");
-    const active=access, path=messagePath(id);
-    const current=await gmail(path+"?format=minimal");
-    if((current.labelIds||[]).some(label=>["SPAM","TRASH","DRAFT"].includes(label))){
-      throw new Error("스팸·휴지통·임시보관 메일은 Gmail에서 복구한 뒤 처리하세요.");
+  function reviewMail(message,doneId){
+    const labels=new Set(message.labelIds||[]);
+    if([doneId,"TRASH","DRAFT","SPAM"].some(label=>label&&labels.has(label))) return null;
+    const title=header(message,"Subject").replace(/\s+/g," ").trim()||"(제목 없음)";
+    const body=readContent(message).split(/-----\s*(?:Original Message|Forwarded message)\s*-----|On .{8,180} wrote:/i,1)[0];
+    const content=(title+" "+body).slice(0,14000);
+    const titleIsAd=/^\s*(?:[\[(]\s*광고|광고\s*[:：]|ad\s*[:：])/i.test(title);
+    if(titleIsAd||labels.has("CATEGORY_PROMOTIONS")&&/할인|쿠폰|특가|혜택|이벤트|세일|sale|discount/i.test(title)) return null;
+    const deadline=content.match(/(?:제출\s*기한|신청\s*기한|회신\s*기한|응답\s*기한|마감(?:일)?|납부\s*기한|회신은|제출은|deadline|due date)\s*(?:은|는|이|가|[:：])?\s*((?:20\d\d\s*[년.\-\/]\s*)?\d{1,2}\s*[월.\-\/]\s*\d{1,2}\s*일?)/i)?.[1]?.trim();
+    const currentDate=SEOUL_DATE.format(new Date());
+    const numbers=deadline?.match(/\d+/g)?.map(Number);
+    if(numbers?.length===3){
+      const explicitDate=numbers[0]+"-"+String(numbers[1]).padStart(2,"0")+"-"+String(numbers[2]).padStart(2,"0");
+      const past=Date.parse(explicitDate+"T00:00:00+09:00");
+      if(Number.isFinite(past)&&explicitDate<currentDate&&!/미납|연체|납부 실패|결제 실패|overdue|payment failed/i.test(content)) return null;
     }
-    const required=dashboardLabels[action];
-    const labelsTask=labelUpdates.then(async()=>{
-      if(!active||access!==active) throw new Error("disconnected");
-      const labels=await getLabels();
-      if(required&&!labels.some(label=>label.name===required)){
-        try{labels.push(await gmail("/labels",{name:required}));}
+    const subjectSecurity=/보안 경고|새 기기.*로그인|의심스러운.*로그인|계정.*도용|security alert|unrecognized sign.in/i.test(title);
+    const routineReceipt=/주문 완료|결제 완료|승인 내역|결제 승인|영수증|배송 완료|수신 확인|접수 완료|order confirmation|receipt for|payment received/i.test(title);
+    const paymentIssue=/미납|연체|납부 실패|결제 실패|카드.*정지|payment failed|past due|overdue/i;
+    const asksAction=/제출\s*(?:해\s*주|부탁|요청|바랍|해주세요)|회신\s*(?:해\s*주|부탁|요청|바랍)|답변\s*(?:해\s*주|부탁|요청|바랍)|회신\s*바랍니다|작성\s*(?:후\s*회신|해\s*주)|승인\s*요청|서명\s*(?:해\s*주|부탁|요청)|조치\s*(?:필요|요청)|확인\s*(?:부탁|요청|바랍니다)|action required|please (?:reply|respond|submit|sign)|response requested/i;
+    const change=/예약\s*(?:변경|취소)|일정\s*(?:변경|취소)|배송\s*(?:지연|실패)|booking (?:change|cancellation)|rescheduled/i;
+    const meeting=/예약\s*확정|회의\s*초대|일정\s*초대|탑승권|체크인\s*안내|booking confirmation|meeting invitation/i;
+    const statement=/(?:카드.*명세서|이용대금\s*명세서|청구서가 발행|billing statement)/i;
+    const notice=/명세서.*신청|신청.*명세서|회원정보.*변경|신청.*완료|신청.*접수/i;
+    let summary="";
+    if(subjectSecurity) summary="본인이 한 로그인이나 계정 변경인지 확인해 주세요.";
+    else if(paymentIssue.test(title)||!routineReceipt&&paymentIssue.test(body.slice(0,700))) summary="미납 또는 결제 문제를 확인해 주세요.";
+    else if(change.test(title)) summary="변경·취소된 일정이나 예약 내용을 확인해 주세요.";
+    else if(deadline) summary="기한 "+deadline+" · 필요한 회신이나 제출을 확인해 주세요.";
+    else if(!routineReceipt&&asksAction.test(content)){
+      const request=body.match(asksAction);
+      if(request){
+        const context=body.slice(Math.max(0,request.index-75),request.index+request[0].length+2);
+        const phrase=context.split(/[.!?。]\s+|[|]/).at(-1).replace(/https?:\/\/\S+/g,"").trim();
+        summary=phrase.length>=10?phrase.slice(-65):"메일에 회신이나 제출 요청이 있습니다.";
+      }else summary="메일에 회신이나 제출 요청이 있습니다.";
+    }
+    else if(meeting.test(title)) summary="원문의 날짜와 장소를 기존 일정과 확인해 주세요.";
+    else if(statement.test(title)&&!notice.test(title)) summary="명세서의 결제일과 청구액을 확인해 주세요.";
+    else return null;
+    return {id:message.id,title:title,summary:summary,at:Number(message.internalDate)||0};
+  }
+  function updateToolbar(){
+    refresh.disabled=scanning;
+    refresh.textContent=scanError?"다시 시도":"새로고침";
+    list.setAttribute("aria-busy",String(scanning));
+  }
+  function showStatus(){
+    scanStatus.textContent=scanError|| (scanning?"메일 검토 중 · "+reviewed.size.toLocaleString("ko-KR")+"건":
+      lastSyncAt?"검토 완료 · "+showTime(new Date(lastSyncAt).toISOString()):"");
+    scanStatus.classList.toggle("error",Boolean(scanError));
+    count.textContent=items.size?items.size.toLocaleString("ko-KR")+"건":"";
+    updateToolbar();
+  }
+  function wait(ms){return new Promise(resolve=>window.setTimeout(resolve,ms));}
+  async function paceReads(size,generation){
+    const now=Date.now();
+    const runAt=Math.max(now,nextReadAt);
+    nextReadAt=runAt+size*750;
+    if(runAt>now) await wait(runAt-now);
+    return generation===authGeneration;
+  }
+  async function scanMail(startOver){
+    if(!access||scanning) return;
+    if(startOver||scanFinished||!scanStartedAt){
+      token=null; reviewed.clear();
+      after=lastScanStartedAt?Math.floor((lastScanStartedAt-5*60000)/1000):0;
+      scanStartedAt=Date.now();
+    }
+    const generation=authGeneration;
+    scanning=true; scanFinished=false;scanError="";showStatus();
+    try{
+      const labels=await getLabels(), doneId=labels.find(label=>label.name===doneLabel)?.id;
+      do{
+        const q=after?mailQuery+" after:"+after:mailQuery;
+        const query=new URLSearchParams({q:q,includeSpamTrash:"true",maxResults:"24"});
+        if(token) query.set("pageToken",token);
+        const page=await gmail("/messages?"+query);
+        const unread=(page.messages||[]).filter(row=>!reviewed.has(row.id)&&!retired.has(row.id));
+        for(let offset=0;offset<unread.length;offset+=6){
+          const batch=unread.slice(offset,offset+6);
+          if(!await paceReads(batch.length,generation)) return;
+          const messages=await Promise.all(batch.map(row=>gmail(messagePath(row.id)+"?format=full")));
+          if(generation!==authGeneration) return;
+          for(let i=0;i<messages.length;i++){
+            const message=messages[i], id=batch[i].id;
+            reviewed.add(id);
+            if(retired.has(id)||pending.has(id)) continue;
+            const row=reviewMail(message,doneId);
+            if(row) items.set(id,row); else items.delete(id);
+          }
+          renderList();
+        }
+        token=page.nextPageToken||null;
+      }while(token&&generation===authGeneration);
+      if(generation!==authGeneration) return;
+      if(!after) for(const id of items.keys()) if(!reviewed.has(id)&&!pending.has(id)) items.delete(id);
+      lastScanStartedAt=scanStartedAt; lastSyncAt=Date.now(); scanFinished=true;
+    }catch(error){
+      if(generation!==authGeneration) return;
+      scanError=error.status===429||error.status===403?
+        "메일 검토가 잠시 멈췄습니다. 잠시 뒤 다시 시도해 주세요.":
+        "메일 검토를 끝내지 못했습니다. 다시 시도하면 이어서 확인합니다.";
+    }finally{
+      if(generation===authGeneration){scanning=false;renderList();}
+    }
+  }
+  async function doneLabelId(active){
+    const work=labelUpdates.then(async()=>{
+      if(access!==active) throw new Error("disconnected");
+      let labels=await getLabels(), done=labels.find(label=>label.name===doneLabel);
+      if(!done){
+        try{done=await gmail("/labels",{name:doneLabel});}
         catch(error){
           if(error.status!==409) throw error;
-          return getLabels();
+          labels=await getLabels(); done=labels.find(label=>label.name===doneLabel);
         }
       }
-      return labels;
+      if(!done?.id) throw new Error("label");
+      return done.id;
     });
-    labelUpdates=labelsTask.catch(()=>{});
-    const labels=await labelsTask;
-    const getId=kind=>labels.find(label=>label.name===dashboardLabels[kind])?.id;
-    const held=getId("held"), done=getId("done");
-    if(required&&!getId(action)) throw new Error("missing_label");
-    const rules={
-      held:{addLabelIds:[held],removeLabelIds:[done]},
-      done:{addLabelIds:[done],removeLabelIds:["INBOX","UNREAD",held]},
-      pending:{addLabelIds:["INBOX"],removeLabelIds:[held,done]}
-    };
-    if(access!==active) throw new Error("disconnected");
-    const rule=rules[action], payload={addLabelIds:rule.addLabelIds.filter(Boolean),removeLabelIds:rule.removeLabelIds.filter(Boolean)};
-    return toState(await gmail(path+"/modify",payload),labels);
+    labelUpdates=work.catch(()=>{});
+    return work;
   }
-  const operations={listMail:listMail,getMailDetail:getMailDetail,applyMailAction:writeMailAction};
-  function rpc(method,...args){return operations[method](...args);}
-  function element(tag,text,cls){
-    const node=document.createElement(tag);
-    if(text!==undefined) node.textContent=text;
-    if(cls) node.className=cls;
-    return node;
-  }
-  function makeButton(label,action,cls){
-    const node=element("button",label,cls);
-    node.type="button"; node.addEventListener("click",action);
-    return node;
-  }
-  function makeLink(label,href){
-    const node=element("a",label,"gmail-link");
-    node.href=href; node.target="_blank"; node.rel="noopener noreferrer";
-    return node;
-  }
-  function validCalendarUrl(value){
+  async function applyAction(row,action){
+    if(!access||pending.has(row.id)) return;
+    if(action==="trash"&&!window.confirm("이 메일을 Gmail 휴지통으로 이동할까요?")) return;
+    const generation=authGeneration, active=access, path=messagePath(row.id);
+    pending.add(row.id);actionStatus.textContent="";renderList();
     try{
-      const url=new URL(value);
-      if(url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&
-        ["calendar.naver.com","m.calendar.naver.com"].includes(url.hostname)) return url.href;
-    }catch(_){}
-    return null;
-  }
-  function showTime(value){
-    const time=Date.parse(value);
-    return Number.isFinite(time)?dateFormat.format(time):"시각 정보 없음";
-  }
-  function statusOf(row){ return typeof row.status==="string"&&Object.hasOwn(statusLabels,row.status)?row.status:"pending"; }
-  function badge(text,extra){return element("span",text,"gmail-badge"+(extra?" "+extra:""));}
-  function updateToolbar(){
-    const writing=[...actions.values()].some(action=>action.pending);
-    refresh.disabled=loading||writing; more.disabled=loading||writing;
-    more.hidden=!token;
-    list.setAttribute("aria-busy",String(loading));
-  }
-  function selected(row){
-    const choice=filter.value;
-    if(choice==="all") return true;
-    if(choice==="unread") return row.read===false;
-    if(choice==="attachment") return row.hasAttachment===true;
-    return statusOf(row)===choice;
-  }
-  function showListFeedback(count){
-    listFeedback.classList.toggle("error",Boolean(listError));
-    if(listError) listFeedback.textContent=listError;
-    else if(loading) listFeedback.textContent=ready?"메일 목록 업데이트 중":"메일을 불러오는 중";
-    else if(ready) listFeedback.textContent=filter.value==="all"?
-      "불러온 메일 "+count.toLocaleString("ko-KR")+"건":
-      "불러온 "+items.size.toLocaleString("ko-KR")+"건 중 "+count.toLocaleString("ko-KR")+"건";
-    else listFeedback.textContent="";
-  }
-  async function loadPage(fresh){
-    if(!access||loading||[...actions.values()].some(action=>action.pending)||(!fresh&&!token)) return;
-    const generation=authGeneration;
-    loading=true; listError=""; updateToolbar();
-    showListFeedback([...items.values()].filter(selected).length);
-    try{
-      const value=await rpc("listMail",fresh?null:token);
-      if(generation!==authGeneration) return;
-      if(!value||!Array.isArray(value.items)||value.items.some(row=>!row||typeof row.id!=="string"||!row.id)||
-        (value.nextPageToken!=null&&typeof value.nextPageToken!=="string")) throw new Error("invalid");
-      if(fresh){
-        items.clear();
-        actions.clear();
-        for(const [id,detail] of details) if(!detail.pending&&!opened.has(id)) details.delete(id);
+      const current=await gmail(path+"?format=minimal");
+      const tags=current.labelIds||[];
+      if(["SPAM","TRASH","DRAFT"].some(label=>tags.includes(label))) throw new Error("protected");
+      let updated;
+      if(action==="trash"){
+        updated=await gmail(path+"/trash",null,"POST");
+        if(!updated.labelIds?.includes("TRASH")) throw new Error("trash");
+      }else{
+        const id=await doneLabelId(active);
+        updated=await gmail(path+"/modify",{addLabelIds:[id],removeLabelIds:["INBOX","UNREAD"]});
+        if(!updated.labelIds?.includes(id)||updated.labelIds.includes("INBOX")||updated.labelIds.includes("UNREAD")) throw new Error("modify");
       }
-      value.items.forEach(row=>items.set(row.id,row));
-      token=value.nextPageToken||null;
-      ready=true;
-      lastSyncAt=Date.now();
-      checked.textContent=Number.isFinite(Date.parse(value.checkedAt))?"마지막 확인 "+showTime(value.checkedAt):"마지막 확인 시각 없음";
+      if(generation!==authGeneration) return;
+      retired.add(row.id);items.delete(row.id);
+      actionStatus.textContent=action==="trash"?"휴지통으로 옮겼습니다.":"확인했습니다.";
     }catch(error){
       if(generation!==authGeneration) return;
-      listError=fresh?"메일을 불러오지 못했습니다. 새로고침을 눌러 주세요.":"이전 메일을 불러오지 못했습니다. 다시 시도해 주세요.";
-      if(!ready) checked.textContent="마지막 확인 시각 없음";
+      actionStatus.textContent=error.message==="protected"?"메일 위치가 바뀌었습니다. 새로고침해 주세요.":
+        "Gmail에 반영됐는지 확인하지 못했습니다.";
     }finally{
-      if(generation===authGeneration){loading=false;renderList();}
-    }
-  }
-  async function loadDetail(id){
-    if(!access||details.get(id)?.pending) return;
-    const generation=authGeneration;
-    details.set(id,{pending:true}); renderList();
-    try{
-      const value=await rpc("getMailDetail",id);
-      if(generation!==authGeneration) return;
-      if(!value||value.id!==id) throw new Error("invalid");
-      details.set(id,{value:value});
-    }catch(error){
-      if(generation!==authGeneration) return;
-      details.set(id,{error:true});
-    }
-    renderList();
-  }
-  function toggleDetail(id){
-    if(opened.has(id)){opened.delete(id);renderList();return;}
-    opened.add(id);
-    if(details.has(id)) renderList();
-    else loadDetail(id);
-  }
-  async function applyAction(id,action){
-    if(!access||loading||actions.get(id)?.pending||!Object.hasOwn(actionLabels,action)) return;
-    const generation=authGeneration;
-    actions.set(id,{pending:true}); renderList();
-    try{
-      const value=await rpc("applyMailAction",id,action);
-      if(generation!==authGeneration) return;
-      if(!value||value.id!==id||typeof value.read!=="boolean"||!Array.isArray(value.labels)||
-        !Object.hasOwn(statusLabels,value.status)||value.status!==action) throw new Error("invalid");
-      const current=items.get(id);
-      if(current) items.set(id,{...current,read:value.read,labels:value.labels,status:value.status});
-      actions.set(id,{message:"Gmail에 "+statusLabels[value.status]+" 상태를 반영했습니다."});
-    }catch(error){
-      if(generation!==authGeneration) return;
-      const protectedMail="스팸·휴지통·임시보관 메일은 Gmail에서 복구한 뒤 처리하세요.";
-      const message=error?.message===protectedMail?protectedMail:
-        "Gmail에 반영됐는지 확인하지 못했습니다. 새로고침하거나 다시 시도해 주세요.";
-      actions.set(id,{error:true,message:message});
-    }
-    renderList();
-  }
-  function appendDetailText(section,label,value,fallback){
-    section.append(element("h3",label),element("p",typeof value==="string"&&value.trim()?value:fallback));
-  }
-  function renderDetail(section,id){
-    const detail=details.get(id);
-    if(!detail||detail.pending){section.append(element("p","요약과 다음 행동을 불러오는 중"));return;}
-    if(detail.error){
-      section.append(element("p","메일 상세를 불러오지 못했습니다.","error"),makeButton("상세 다시 시도",()=>loadDetail(id)));
-      return;
-    }
-    const value=detail.value, kind=detailKinds[value.kind];
-    appendDetailText(section,"요약",value.summary,"요약 대기");
-    appendDetailText(section,"다음 행동",value.nextAction,"검토 대기");
-    if(typeof value.deadline==="string"&&value.deadline.trim()) appendDetailText(section,"기한",value.deadline,"확인 필요");
-    if(Array.isArray(value.attachments)&&value.attachments.length){
-      const files=element("ul");
-      for(const file of value.attachments){
-        if(file&&typeof file.name==="string") files.append(element("li",file.name));
-      }
-      if(files.childElementCount) section.append(element("h3","첨부파일"),files);
-    }
-    const calendar=validCalendarUrl(value.calendarUrl);
-    if(kind==="calendar"||calendar){
-      section.append(element("h3","일정 검토 후보"),
-        element("p","네이버 캘린더에서 일정과 겹치는지 확인하세요."),
-        makeLink("네이버 캘린더",calendar||calendarHome));
-    }
-    if(kind==="statement"){
-      section.append(element("h3","명세서 검토"),element("p","실수신 명세서 검증 대기"));
+      if(generation===authGeneration){pending.delete(row.id);renderList();}
     }
   }
   function makeMail(row){
-    const card=element("article",undefined,"gmail-row"), status=statusOf(row);
-    const meta=element("div",undefined,"gmail-meta"), flags=element("div",undefined,"gmail-meta");
-    const received=element("time",showTime(row.receivedAt));
-    if(typeof row.receivedAt==="string") received.dateTime=row.receivedAt;
-    meta.append(element("span",typeof row.sender==="string"&&row.sender.trim()?row.sender:"보낸 사람 정보 없음"),received);
-    flags.append(badge(statusLabels[status],status));
-    if(row.read===false) flags.append(badge("읽지 않음"));
-    if(row.hasAttachment===true) flags.append(badge("첨부 있음"));
-    card.append(element("h2",typeof row.title==="string"&&row.title.trim()?row.title:"(제목 없음)"),meta,flags);
-    const controls=element("div",undefined,"gmail-row-controls");
-    if(typeof row.sourceUrl==="string"&&gmailLink.test(row.sourceUrl)) controls.append(makeLink("Gmail 원문",row.sourceUrl));
-    else controls.append(element("span","원문 링크 확인 필요","gmail-feedback"));
-    const isOpen=opened.has(row.id), detailId="gmail-detail-"+(++detailSequence);
-    const expand=makeButton(isOpen?"요약 접기":"요약·다음 행동",()=>toggleDetail(row.id),"details-toggle");
-    expand.setAttribute("aria-expanded",String(isOpen)); expand.setAttribute("aria-controls",detailId);
-    controls.append(expand); card.append(controls);
-    const buttons=element("div",undefined,"gmail-row-actions"), action=actions.get(row.id);
-    for(const [value,label] of Object.entries(actionLabels)){
-      const button=makeButton(label,()=>applyAction(row.id,value));
-      button.disabled=loading||status===value||action?.pending===true;
-      buttons.append(button);
-    }
-    card.append(buttons);
-    if(action){
-      const message=element("p",action.pending?"Gmail에 반영 중":action.message,"gmail-feedback"+(action.error?" error":""));
-      message.setAttribute("role","status"); card.append(message);
-    }
-    const section=element("section",undefined,"gmail-details");
-    section.id=detailId; section.hidden=!isOpen;
-    if(isOpen) renderDetail(section,row.id);
-    card.append(section);
+    const card=element("article",undefined,"gmail-row");
+    const heading=element("h3",row.title), description=element("p",row.summary,"gmail-summary");
+    const toolbar=element("div",undefined,"gmail-row-actions");
+    const open=element("a","원문","gmail-link"); open.href="https://mail.google.com/mail/u/0/#all/"+encodeURIComponent(row.id);
+    open.target="_blank"; open.rel="noopener noreferrer";
+    const remove=makeButton("삭제",()=>applyAction(row,"trash"),"gmail-delete");
+    const done=makeButton("확인",()=>applyAction(row,"done"),"gmail-done");
+    remove.disabled=done.disabled=pending.has(row.id);
+    toolbar.append(open,remove,done);
+    card.append(heading,description,toolbar);
     return card;
   }
   function renderList(){
-    const rows=[...items.values()].filter(selected).sort((a,b)=>(Date.parse(b.receivedAt)||0)-(Date.parse(a.receivedAt)||0));
-    detailSequence=0;
+    const rows=[...items.values()].sort((a,b)=>b.at-a.at);
     if(rows.length) list.replaceChildren(...rows.map(makeMail));
-    else if(ready) list.replaceChildren(element("p",filter.value==="all"?"표시할 받은 메일이 없습니다.":"불러온 목록에 이 조건의 메일이 없습니다.","empty"));
+    else if(scanFinished) list.replaceChildren(element("p","확인할 메일이 없습니다.","gmail-empty"));
     else list.replaceChildren();
-    showListFeedback(rows.length);
-    updateToolbar();
+    showStatus();
   }
-  refresh.addEventListener("click",()=>loadPage(true));
-  more.addEventListener("click",()=>loadPage(false));
-  filter.addEventListener("change",renderList);
+  refresh.addEventListener("click",()=>scanMail(!scanError));
+  disconnect.addEventListener("click",()=>clearSession(""));
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden&&lastSyncAt&&Date.now()-lastSyncAt>60000) loadPage(true);
+    if(!document.hidden&&scanFinished&&Date.now()-lastSyncAt>60000) scanMail(true);
   });
-  disconnect.addEventListener("click",()=>clearSession("이 화면에서 Gmail 연결을 종료했습니다."));
-  window.addEventListener("pagehide",()=>{if(access||connect.disabled&&sdkReady) clearSession("Google 계정으로 Gmail을 연결하세요.");});
+  window.addEventListener("pagehide",()=>{if(access||connect.disabled&&sdkReady) clearSession("");});
   initOAuth();
 })();
-  </script>
+</script>
 </body>
 </html>
