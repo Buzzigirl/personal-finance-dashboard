@@ -408,6 +408,7 @@
     };
     const DB_PATH = "finance_dashboard_2026";
     const BILLING_CYCLE = "2026-12-10";
+    const TOSS_DEFAULT_CYCLE = "2027-01-10";
     const BILLING_VIEW_SWITCH_DAY = 10;
     const SHINHAN_PERFORMANCE_TARGET = 500000;
     const SHINHAN_LIFE_PREMIUM = 215900;
@@ -473,12 +474,13 @@
       {id:"samsung",company:"삼성카드",name:"테슬라 할부 카드",amount:764987,icon:"samsung",installment:{paid:8,total:60},note:"2026.4~2031.3"},
       {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
       {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:SHINHAN_PERFORMANCE_TARGET,label:"3개월 실적"}},
-      {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"후불교통 · 월별 기록",excludeFromBill:true},
-      {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true}
+      {id:"tossbank",company:"토스뱅크",name:"토스뱅크 체크카드",amount:0,icon:"tossbank",note:"교통비·용돈 · 토스뱅크 계좌",excludeFromBill:true},
+      {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true},
+      {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"카드·계좌 해지 · 기존 내역",excludeFromBill:true}
     ];
     const RECENT_CARD_NAMES = {
       shinhan:"국방신한카드",naver:"네이버카드",hyundai_mine:"현대MM내것",hyundai_mom:"현대MM엄마",
-      samsung:"삼성카드",kbank:"케이뱅크",living:"생활비카드"
+      samsung:"삼성카드",kbank:"케이뱅크",tossbank:"토스뱅크",living:"생활비카드"
     };
     const DEFAULT_TRANSACTIONS = {
       "history-202610-naver":{cardId:"naver",recordType:"statement",status:"confirmed",amount:471691,billingCycle:"2026-10-10"},
@@ -604,7 +606,7 @@
     function billingLabel(cycle){return Number(cycle.slice(5,7))+"월 10일";}
     function itemCycle(item){
       if(item.statementCycle||item.billingCycle) return item.statementCycle||item.billingCycle;
-      if(item.cardId==="kbank") return item.paymentDate?shiftMonth(item.paymentDate.slice(0,7),1)+"-10":item.includedInBase?BILLING_CYCLE:null;
+      if(["kbank","tossbank"].includes(item.cardId)) return item.paymentDate?shiftMonth(item.paymentDate.slice(0,7),1)+"-10":item.includedInBase?BILLING_CYCLE:null;
       return null;
     }
     function kbankRefundMonth(item){
@@ -637,7 +639,8 @@
     }
     function billingPeriod(cardId,cycle){
       if(cardId==="living") return "월 800,000원 기준 · 중도입금·상쇄를 제외하고 지출만 누적";
-      if(cardId==="kbank") return "명세서 전월 출금·환급 기준";
+      if(cardId==="kbank") return "해지 전 교통비와 환급 기록 · 명세서 전월 출금 기준";
+      if(cardId==="tossbank") return "토스뱅크 계좌와 연결된 교통비·용돈 내역";
       if(cardId==="samsung") return "테슬라 할부 · 명세서 결제월 기준";
       var month=cycle.slice(0,7), cutoff=cardId==="shinhan"?26:28;
       return "이용기간 "+shiftMonth(month,-2)+"-"+(cutoff+1)+" ~ "+shiftMonth(month,-1)+"-"+cutoff;
@@ -755,7 +758,13 @@
       return Object.values(effectiveTransactions()).find(item=>item.cardId===cardId&&itemCycle(item)===cycle&&
         item.recordType==="statement"&&item.status==="confirmed"&&Number.isFinite(item.amount))||null;
     }
+    function showsCard(cardId,cycle){
+      if(cardId==="kbank") return billingItems(cardId,cycle).length>0;
+      if(cardId==="tossbank") return cycle>=TOSS_DEFAULT_CYCLE||billingItems(cardId,cycle).length>0;
+      return true;
+    }
     function hasBillingAmount(cardId,cycle){
+      if(cardId==="tossbank") return billingItems(cardId,cycle).length>0;
       if(cycle>=BILLING_CYCLE) return true;
       if(cardId==="living") return livingLedger(cycle).recorded;
       return !!archivedStatement(cardId,cycle)||billingItems(cardId,cycle).length>0;
@@ -767,6 +776,11 @@
       var scheduledInstallment=scheduledSamsungRow(card,cycle);
       var total=cycle===BILLING_CYCLE?card.amount:scheduledInstallment?billedAmount(scheduledInstallment):0;
       var items=billingItems(card.id,cycle);
+      if(card.id==="tossbank"){
+        var purchases=items.filter(item=>item.recordType==="transaction"&&affectsCardTotal(item))
+          .reduce((sum,item)=>sum+billedAmount(item),0);
+        return purchases+netTransitAmount(items);
+      }
       var recorded=new Set();
       if(card.id==="naver"&&cycle===BILLING_CYCLE){
         total=NAVER_RECORDED_TOTAL;
@@ -824,7 +838,8 @@
     function pocketAmount(cycle){
       var cardSpend=CARDS.filter(card=>["shinhan","hyundai_mine"].includes(card.id))
         .reduce((total,card)=>total+cardAmount(card,cycle),0);
-      return cardSpend+netTransitAmount(billingItems("kbank",cycle));
+      var toss=CARDS.find(card=>card.id==="tossbank");
+      return cardSpend+cardAmount(toss,cycle)+netTransitAmount(billingItems("kbank",cycle));
     }
     function signedWon(value){return (value<0?"−":"")+won(value);}
     function naverBenefitSpend(month){
@@ -940,7 +955,7 @@
       var hasMm=hasBillingAmount("hyundai_mine",activeCycle);
       var hasShinhan=hasBillingAmount("shinhan",activeCycle);
       var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
-      var hasPocket=["shinhan","hyundai_mine","kbank"].some(id=>hasBillingAmount(id,activeCycle));
+      var hasPocket=["shinhan","hyundai_mine","tossbank","kbank"].some(id=>showsCard(id,activeCycle)&&hasBillingAmount(id,activeCycle));
       var archived=activeCycle<BILLING_CYCLE;
       var mom=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mom"));
       var samsung=cardPaymentDue(CARDS.find(card=>card.id==="samsung"));
@@ -972,13 +987,16 @@
         total,
         mine,
         summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
-        summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":"신한 · 내 MM · 케이뱅크 교통비","pocket"),
+        summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":activeCycle>=TOSS_DEFAULT_CYCLE?
+          "신한 · 내 MM · 토스뱅크"+(showsCard("kbank",activeCycle)?" · 기존 케이뱅크 교통비":""):
+          "신한 · 내 MM · 케이뱅크 교통비","pocket"),
         answer
       );
     }
     function logoFor(card){
       var logo=make("span","logo "+(card.icon.indexOf("mm-")===0?card.icon:""));
       if(card.icon.indexOf("mm-")===0) logo.append(make("span","","MM"));
+      else if(card.icon==="tossbank") logo.append(make("span","","토스"));
       else { var image=document.createElement("img"); image.src=ICONS[card.icon]; image.alt=card.company; logo.append(image); }
       return logo;
     }
@@ -1017,7 +1035,7 @@
     function transactionRow(item){
       var li=make("li",item.questionRequired&&!item.resolved?"pending-row":"");
       var money=transactionMoney(item);
-      if(item.cardId==="kbank"&&item.recordType==="cashback"&&item.status==="scheduled"&&item.paymentDate){
+      if(["kbank","tossbank"].includes(item.cardId)&&item.recordType==="cashback"&&item.status==="scheduled"&&item.paymentDate){
         money.firstElementChild.classList.remove("credit");
         money.firstElementChild.textContent=won(billedAmount(item));
         money.append(make("small","","환급 예정 · "+item.paymentDate.slice(5).replace("-",".")));
@@ -1111,7 +1129,7 @@
       var host=document.getElementById("card-list"); var openIds=new Set(Array.from(host.querySelectorAll("details[open]")).map(function(node){return node.dataset.cardId;})); host.replaceChildren();
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var checks=statementChecks();
-      CARDS.forEach(function(card){
+      CARDS.filter(card=>showsCard(card.id,activeCycle)).forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardPaymentDue(card), value=make("span","card-value");
@@ -1208,7 +1226,7 @@
       for(var [key,tx] of Object.entries(reconcileTransactions(records.transactions||{}).visible)){
         var card=RECENT_CARD_NAMES[tx.cardId];
         if(!card||!Number.isFinite(tx.amount)||billedAmount(tx)===0||(!tx.receivedAt&&!isSmsRecord(key,tx))) continue;
-        var transitDebit=tx.cardId==="kbank"&&tx.recordType==="scheduled_debit";
+        var transitDebit=["kbank","tossbank"].includes(tx.cardId)&&tx.recordType==="scheduled_debit";
         if(!transitDebit&&((tx.recordType&&tx.recordType!=="transaction")||tx.status==="cancelled"||!affectsCardTotal(tx))) continue;
         var content=expenseMemo(tx.detail);
         if(!content&&tx.cardId==="naver") content=naverExpenseLabel(tx,key);
@@ -1324,7 +1342,7 @@
         "음식점·편의점·할인점·주유 7% 할인",
         "디지털콘텐츠·멤버십 50% 할인"
       ],"https://www.samsungcard.com/home/card/cardinfo/PGHPPCCCardCardinfoRecommend001","공개 상품 요약에서 확인된 항목만 표시했습니다. 전월실적과 월 한도는 삼성카드 앱의 보유카드 혜택을 기준으로 확인합니다."));
-      host.append(benefitCard("케이뱅크 ONE(K-패스)","후불교통 전용","교통 환급",[
+      if(activeCycle<TOSS_DEFAULT_CYCLE) host.append(benefitCard("케이뱅크 ONE(K-패스)","해지 전 혜택","교통 환급",[
         "K-패스 환급은 적용 대상이면 후불교통 출금일에 연결계좌로 지급",
         "2026년 추가 교통 혜택은 전월 교통비 5만원 이상일 때 적용",
         "전월 카드 사용 30만원 이상이면 추가 교통 혜택이 최대 5,000원"
@@ -1537,7 +1555,7 @@
       await persistTransaction(key,updated,previous);
     }
     function canPayImmediately(item){
-      return !["living","kbank"].includes(item.cardId)&&affectsCardTotal(item)&&billedAmount(item)>0;
+      return !["living","kbank","tossbank"].includes(item.cardId)&&affectsCardTotal(item)&&billedAmount(item)>0;
     }
     function editVersion(item){
       return JSON.stringify([item.detail||"",item.editedAmount??null,item.statementAmount??null,
