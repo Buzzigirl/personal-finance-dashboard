@@ -2142,7 +2142,7 @@
     else if(meeting.test(title)) summary="원문의 날짜와 장소를 기존 일정과 확인해 주세요.";
     else if(statement.test(title)&&!notice.test(title)) summary="명세서의 결제일과 청구액을 확인해 주세요.";
     else return null;
-    return {id:message.id,title:title,summary:summary,at:Number(message.internalDate)||0};
+    return {id:message.id,title:title,summary:summary,at:Number(message.internalDate)||0,inbox:labels.has("INBOX")};
   }
   function updateToolbar(){
     refresh.disabled=scanning;
@@ -2163,6 +2163,32 @@
     nextReadAt=runAt+size*750;
     if(runAt>now) await wait(runAt-now);
     return generation===authGeneration;
+  }
+  function removedFromInbox(message,id,doneId){
+    const labels=message.labelIds||[];
+    return labels.some(label=>label===doneId||["TRASH","DRAFT","SPAM"].includes(label))||
+      Boolean(items.get(id)?.inbox&&!labels.includes("INBOX"));
+  }
+  async function recheckDisplayed(doneId,generation){
+    const ids=[...items.keys()].filter(id=>!reviewed.has(id)&&!pending.has(id)&&!retired.has(id));
+    for(let offset=0;offset<ids.length;offset+=6){
+      const batch=ids.slice(offset,offset+6);
+      if(!await paceReads(batch.length,generation)) return;
+      const messages=await Promise.all(batch.map(async id=>{
+        try{return await gmail(messagePath(id)+"?format=minimal");}
+        catch(error){if(error.status===404||error.status===410) return null;throw error;}
+      }));
+      if(generation!==authGeneration) return;
+      for(let i=0;i<batch.length;i++){
+        const id=batch[i], message=messages[i];
+        if(pending.has(id)||retired.has(id)) continue;
+        if(!message||removedFromInbox(message,id,doneId)){
+          retired.add(id);
+          items.delete(id);
+        }
+      }
+      renderList();
+    }
   }
   async function scanMail(startOver){
     if(!access||scanning) return;
@@ -2190,6 +2216,10 @@
             const message=messages[i], id=batch[i].id;
             reviewed.add(id);
             if(retired.has(id)||pending.has(id)) continue;
+            if(removedFromInbox(message,id,doneId)){
+              retired.add(id); items.delete(id);
+              continue;
+            }
             const row=reviewMail(message,doneId);
             if(row) items.set(id,row); else items.delete(id);
           }
@@ -2198,7 +2228,9 @@
         token=page.nextPageToken||null;
       }while(token&&generation===authGeneration);
       if(generation!==authGeneration) return;
-      if(!after) for(const id of items.keys()) if(!reviewed.has(id)&&!pending.has(id)) items.delete(id);
+      if(after) await recheckDisplayed(doneId,generation);
+      else for(const id of items.keys()) if(!reviewed.has(id)&&!pending.has(id)) items.delete(id);
+      if(generation!==authGeneration) return;
       lastScanStartedAt=scanStartedAt; lastSyncAt=Date.now(); scanFinished=true;
     }catch(error){
       if(generation!==authGeneration) return;
@@ -2283,6 +2315,11 @@
   document.addEventListener("visibilitychange",()=>{
     if(!document.hidden) resumeSession();
   });
+  // The owner-authorized Gmail session shares the same mailbox with Mac Mail.
+  // Refresh while the page is visible, without persisting access or mail data.
+  window.setInterval(()=>{
+    if(!document.hidden) resumeSession();
+  },120000);
   window.addEventListener("pageshow",event=>{
     if(event.persisted) resumeSession();
   });
