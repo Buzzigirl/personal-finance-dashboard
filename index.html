@@ -214,6 +214,9 @@
     .home-schedule li+li { border-top:1px solid var(--line); }
     .home-schedule a, .review-link { color:#1956a7; font-size:.8rem; font-weight:700; text-underline-offset:2px; }
     .home-schedule time { color:#455873; white-space:nowrap; }
+    .home-status { margin:5px 3px 0; color:#455873; font-size:.75rem; }
+    .home-schedule .schedule-description { min-width:0; display:grid; gap:2px; }
+    .home-schedule small { color:#455873; font-size:.72rem; }
     .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:#126246; font-size:.64rem; font-weight:700; white-space:nowrap; }
     .statement-badge.pending { background:var(--orange-soft); color:#8b4416; }
     .issuer-due { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
@@ -288,6 +291,11 @@
         <section class="home-section" aria-labelledby="upcoming-title">
           <div class="section-head"><h2 id="upcoming-title">다가오는 일정</h2></div>
           <div id="home-upcoming"></div>
+          <p id="home-calendar-summary" class="home-status" aria-live="polite"></p>
+        </section>
+        <section class="update-box reference-box home-section" aria-labelledby="home-finance-title">
+          <h2 id="home-finance-title">금융 확인</h2>
+          <p id="home-finance-status" aria-live="polite">장부 확인 중</p>
         </section>
         <section class="update-box reference-box home-section" aria-label="최근정보">
           <h2>최근 처리</h2>
@@ -1164,8 +1172,12 @@
     }
     function renderForm(){
       var host=document.getElementById("review-list"); host.replaceChildren(); var items=unresolved();
-      document.getElementById("review-caption").textContent=items.length?"확인 필요한 결제 "+items.length+"건":"확인 완료";
-      if(!items.length){host.append(make("div","empty","답변할 항목이 없습니다.")); return;}
+      var caption=document.getElementById("review-caption");
+      caption.textContent=items.length?items.length+"건 확인 필요":firebaseReady?"확인 완료":syncState==="connecting"?"조회 중":"조회 불가";
+      if(!items.length){
+        host.append(make("div","empty",firebaseReady?"답변할 항목이 없습니다.":syncState==="connecting"?"장부의 확인할 일을 조회 중입니다.":"연결 상태를 확인 후 다시 조회해 주세요."));
+        return;
+      }
       items.forEach(function(entry){
         var key=entry[0],item=entry[1]; var box=make("article","review-card"); box.dataset.key=key;
         if(item.recordKind==="statement-review"){
@@ -1240,23 +1252,39 @@
       var loanDate=document.querySelector("[data-loan-start]").dataset.loanStart;
       var lifeDate=(today.slice(8)<="10"?month:shiftMonth(month,1))+"-10";
       var upcoming=[];
-      if(cycle>=today&&CARDS.some(card=>!card.excludeFromBill&&cardPaymentDue(card,cycle)>0)){
-        upcoming.push([cycle,"카드 결제 예정","#asset-section"]);
+      var cardDue=CARDS.filter(card=>!card.excludeFromBill).reduce((sum,card)=>sum+cardPaymentDue(card,cycle),0);
+      if(cycle>=today&&(!firebaseReady||cardDue>0)){
+        upcoming.push([cycle,"카드 결제 예정","#asset-section",firebaseReady?won(cardDue)+" · 장부 기준":"장부 금액 확인 대기"]);
       }
-      if(lifeDate<="2032-11-10") upcoming.push([lifeDate,"신한라이프 자동이체","#insurance-section"]);
-      if(loanDate>=today) upcoming.push([loanDate,"아파트 대출 실행 예정","#loan-section"]);
+      if(lifeDate<="2032-11-10") upcoming.push([lifeDate,"신한라이프 자동이체","#insurance-section",won(SHINHAN_LIFE_PREMIUM)]);
+      if(loanDate>=today) upcoming.push([loanDate,"아파트 대출 실행 예정","#loan-section","실제 약정 확인 대기"]);
       var host=document.getElementById("home-upcoming");
       if(!upcoming.length){host.replaceChildren(make("p","empty","등록된 예정 일정이 없습니다."));return;}
       var list=make("ul","home-schedule");
-      upcoming.sort((a,b)=>a[0].localeCompare(b[0])).forEach(function([date,label,href]){
+      upcoming.sort((a,b)=>a[0].localeCompare(b[0])).forEach(function([date,label,href,note]){
         var row=make("li"), link=make("a","",label), time=make("time","",date.replaceAll("-","."));
         link.href=href; time.dateTime=date;
         if(href==="#asset-section") link.addEventListener("click",function(){
           viewedCycle=null; renderBillingView(latestReference());
         });
-        row.append(link,time); list.append(row);
+        var description=make("div","schedule-description"); description.append(link);
+        if(note) description.append(make("small","",note));
+        row.append(description,time); list.append(row);
       });
       host.replaceChildren(list);
+    }
+    function renderHomeFinance(){
+      var host=document.getElementById("home-finance-status");
+      if(!firebaseReady){host.textContent=syncState==="connecting"?"장부 확인 중":"장부 연결 확인 필요";return;}
+      var cycle=currentBillingCycle(SEOUL_DATE.format(new Date()));
+      var checks=statementChecks().filter(check=>check.cycle===cycle);
+      var verified=checks.filter(check=>check.status!=="review").length;
+      var review=checks.filter(check=>check.status==="review").length;
+      var summary=billingLabel(cycle)+" 명세서 · "+(checks.length?"대조 "+verified+"건 · 확인 필요 "+review+"건":"이메일 대조 기록 없음");
+      host.replaceChildren(document.createTextNode(summary+" "));
+      var link=make("a","review-link","자산 보기"); link.href="#asset-section";
+      link.addEventListener("click",function(){viewedCycle=null;renderBillingView(latestReference());});
+      host.append(link);
     }
     function showDashboardView(){
       var target=document.getElementById(location.hash.slice(1));
@@ -1511,7 +1539,7 @@
     }
     function renderAll(){
       var event=latestReference();
-      renderBillingView(event); renderForm(); renderUpcoming(); renderReference(event);
+      renderBillingView(event); renderForm(); renderUpcoming(); renderHomeFinance(); renderReference(event);
     }
     async function persistTransaction(key,updated,previous){
       records.transactions[key]=updated; renderAll();
@@ -1900,7 +1928,17 @@
     }
     renderMail(snapshot,decisions,openId);
   }
+  function renderCalendarSummary(snapshot){
+    const host=document.getElementById("home-calendar-summary");
+    if(!snapshot){host.textContent="개인 일정 · 가져온 자료 없음";return;}
+    const today=SEOUL_DATE.format(new Date());
+    const limit=SEOUL_DATE.format(new Date(Date.parse(today+"T00:00:00+09:00")+30*86400000));
+    const next=snapshot.events.filter(row=>row.date>=today&&row.date<=limit);
+    const count=next.reduce((sum,row)=>sum+row.count,0);
+    host.textContent="가져온 개인 일정 · 30일 "+count+"건 · "+displayTime.format(new Date(snapshot.checkedAt))+" 확인";
+  }
   function render(message){
+    renderCalendarSummary(state.snapshot);
     const openId=inbox.querySelector(".private-mail[open]")?.dataset.mailId;
     inbox.replaceChildren();
     const output=make("output","private-feedback"); output.setAttribute("aria-live","polite");
@@ -1921,6 +1959,7 @@
       state=readState(storedRaw);
       render(message);
     }catch(error){
+      renderCalendarSummary(null);
       inbox.replaceChildren(make("p","private-feedback error","이 브라우저에서는 저장된 자료를 열 수 없습니다."));
     }
   }
