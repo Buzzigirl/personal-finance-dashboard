@@ -310,8 +310,13 @@
           </div>
           <p id="gmail-connection" class="gmail-feedback" role="status"></p>
           <div class="gmail-tools">
+            <button id="mail-persist" type="button" hidden>이 기기에서 연결 유지</button>
             <button id="gmail-connect" type="button" disabled>Gmail 연결</button>
             <button id="gmail-disconnect" type="button" hidden>연결 종료</button>
+          </div>
+          <div id="mail-private" hidden>
+            <p class="gmail-feedback" id="mail-private-status" role="status"></p>
+            <div id="mail-private-list"></div>
           </div>
           <div id="gmail-contents" hidden>
             <p id="gmail-scan-status" class="gmail-feedback" role="status"></p>
@@ -320,7 +325,7 @@
           </div>
           <details>
             <summary>데이터 사용 안내</summary>
-            <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 메일과 연결 토큰은 연결 중 브라우저 메모리에만 둡니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
+            <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 직접 연결은 메모리에서만 유지합니다. 연결 유지 시 이 브라우저에 Firebase 로그인이 유지되며 최근 30일간 미확인 메일의 제목·요약·수신 시각·메시지 ID가 본인 전용 경로에 동기화됩니다. 확인을 누르면 맥 Mail에서 읽음으로 처리합니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
           </details>
         </section>
         <details class="update-box private-inbox gmail-import home-section">
@@ -2393,6 +2398,93 @@
     if(access||connect.disabled&&sdkReady) clearSession("");
   });
   initOAuth();
+})();
+</script>
+<script>
+(async function privateMail(){
+  const button=document.getElementById("mail-persist");
+  const panel=document.getElementById("mail-private");
+  const status=document.getElementById("mail-private-status");
+  const list=document.getElementById("mail-private-list");
+  const direct=document.getElementById("gmail-connect");
+  let stop;
+  try{
+    const [apps,authSdk,dbSdk]=await Promise.all([
+      import("https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js")
+    ]);
+    const app=apps.initializeApp(firebaseConfig,"private-mail");
+    const auth=authSdk.initializeAuth(app,{persistence:authSdk.indexedDBLocalPersistence,
+      popupRedirectResolver:authSdk.browserPopupRedirectResolver});
+    const db=dbSdk.getDatabase(app);
+    const root="finance_mail_private";
+    function show(message){
+      panel.hidden=direct.hidden;
+      status.textContent=message;
+      list.replaceChildren();
+    }
+    function render(snapshot){
+      const {feed,requests={}}=snapshot.val()||{};
+      if(!feed){show("맥 Mail 동기화 대기 중");return;}
+      const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
+      const stale=Date.now()-feed.checkedAt>900000;
+      show((stale?"갱신 지연 · ":"맥 Mail · ")+new Date(feed.checkedAt).toLocaleString("ko-KR")+
+        (entries.length?"":" · 확인할 메일 없음"));
+      for(const [id,item] of entries){
+        const row=document.createElement("article");
+        row.className="gmail-row";
+        const title=document.createElement("h3");
+        title.textContent=item.title;
+        const summary=document.createElement("p");
+        summary.className="gmail-summary";
+        summary.textContent=item.summary;
+        const actions=document.createElement("div");
+        actions.className="gmail-row-actions";
+        const original=document.createElement("a");
+        original.textContent="원문";
+        original.href="https://mail.google.com/mail/u/0/#search/"+encodeURIComponent("rfc822msgid:"+item.messageId);
+        original.target="_blank";
+        original.rel="noopener noreferrer";
+        const read=document.createElement("button");
+        read.type="button";
+        read.disabled=Boolean(requests[id]);
+        read.textContent=read.disabled?"읽음 처리 대기":"확인";
+        read.onclick=async()=>{
+          read.disabled=true;
+          try{await dbSdk.set(dbSdk.ref(db,root+"/requests/"+id),"read");}
+          catch{read.disabled=false;status.textContent="읽음 요청 실패 · 다시 시도해 주세요.";}
+        };
+        actions.append(original,read);
+        row.append(title,summary,actions);
+        list.append(row);
+      }
+    }
+    const providerReady=await fetch("https://identitytoolkit.googleapis.com/v1/projects?key="+encodeURIComponent(firebaseConfig.apiKey),
+      {credentials:"omit",referrerPolicy:"no-referrer"}).then(r=>r.json())
+      .then(project=>project.authorizedDomains?.includes(location.hostname)).catch(()=>false);
+    authSdk.onAuthStateChanged(auth,user=>{
+      stop?.();
+      list.replaceChildren();
+      panel.hidden=!user||direct.hidden;
+      status.textContent="";
+      button.hidden=!user && !providerReady;
+      button.textContent=user?"연결 유지 해제":"이 기기에서 연결 유지";
+      if(!user)return;
+      show("맥 Mail 연결 중");
+      stop=dbSdk.onValue(dbSdk.ref(db,root),render,()=>show("소유자 계정과 연결 상태를 확인해 주세요."));
+    });
+    button.onclick=async()=>{
+      button.disabled=true;
+      try{
+        if(auth.currentUser)await authSdk.signOut(auth);
+        else await authSdk.signInWithPopup(auth,new authSdk.GoogleAuthProvider());
+      }catch{show("Google 연결을 완료하지 못했습니다. Gmail 직접 연결을 이용할 수 있습니다.");}
+      finally{button.disabled=false;}
+    };
+    const hideWhenDirect=()=>{panel.hidden=!direct.hidden?(!auth.currentUser&&!status.textContent):true;};
+    new MutationObserver(hideWhenDirect).observe(direct,{attributes:true,attributeFilter:["hidden"]});
+  }catch{button.hidden=true;}
 })();
 </script>
 </body>
