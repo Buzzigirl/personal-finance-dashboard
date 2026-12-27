@@ -560,7 +560,11 @@
       return item.smsReviewPolicy===1||(item.createdAt>=SMS_REVIEW_START&&isSmsRecord(key,item));
     }
     function reconcileTransactions(input){
-      var visible=Object.assign({},input), unmatched=[];
+      var visible=Object.assign({},input), unmatched=[], seen=new Set();
+      // Only immutable event identifiers are replay keys. Price and time alone are not.
+      function hold(entry){
+        unmatched.push([entry[0],Object.assign({},entry[1],{pairPending:true})]);
+      }
       function matchKey(item,card=item.cardId){
         if(card==="hyundai_mine"||card==="hyundai_mom") card="hyundai_mm";
         var merchant=normalizeText(item.merchant,120).normalize("NFC").toLowerCase().replace(/\s+/g,"");
@@ -575,7 +579,17 @@
       for(var entry of Object.entries(input)){
         var item=entry[1];
         if(item.recordType!=="transaction") continue;
-        var cancelled=item.status==="cancelled"&&usesSmsReview(entry[0],item);
+        var eventId=item.fingerprint;
+        if(eventId&&/^[0-9a-f]{64}$/.test(eventId)){
+          if(seen.has(eventId)){delete visible[entry[0]];continue;}
+          seen.add(eventId);
+        }
+        var cancelled=item.status==="cancelled";
+        if(cancelled&&(item.partialCancellation||item.cancellationType==="partial"||/부분\s*취소/.test(item.detail||""))){
+          delete visible[entry[0]];
+          if(!item.excludedFromDashboard) hold(entry);
+          continue;
+        }
         if(cancelled||item.excludedFromDashboard===true) delete visible[entry[0]];
         if(!cancelled&&(item.status!=="approved"||Number(item.amount)<=0||item.includedInBase===true||!affectsCardTotal(item))) continue;
         var key=matchKey(item,cancelled&&item.cancellationScope==="hyundai"?"hyundai_unattributed":item.cardId);
@@ -585,13 +599,34 @@
           addMatch(approvals,matchKey(item,"hyundai_unattributed"),entry);
         }
       }
-      for(var [key,cancelledEntries] of cancellations){
+      // Resolve explicit references first. A broad issuer notice cannot consume
+      // an approval already used by a card-specific cancellation.
+      var claims=new Map(), pending=[];
+      for(var [key,group] of cancellations){
         var original=approvals.get(key)||[];
-        if(cancelledEntries.length===1&&original.length===1){
-          delete visible[original[0][0]];
-        }else if(original.some(([_,item])=>item.excludedFromDashboard!==true)||original.length<cancelledEntries.length){
-          unmatched.push(...cancelledEntries.filter(([_,item])=>!item.cancellationReviewed));
+        for(var cancel of group){
+          var c=cancel[1];
+          if(c.excludedFromDashboard) continue;
+          var refs=original.filter(([id,x])=>c.originalKey?id===c.originalKey:
+            c.originalApprovalId?x.approvalId===c.originalApprovalId:group.length===1);
+          if(refs.length===1){
+            var [id,x]=refs[0];
+            if(x.excludedFromDashboard) continue;
+            if((x.approvedAt&&c.cancelledAt&&x.approvedAt>c.cancelledAt)||
+               (x.receivedAt&&c.receivedAt&&x.receivedAt>c.receivedAt)){
+              hold(cancel); continue;
+            }
+            addMatch(claims,id,cancel);
+          }else pending.push([cancel,original]);
         }
+      }
+      for(var [id,claimsForRow] of claims){
+        if(claimsForRow.length===1) delete visible[id];
+        else claimsForRow.forEach(hold);
+      }
+      for(var [cancel,group] of pending){
+        if(group.some(([id])=>visible[id])) hold(cancel);
+        else if(!group.length&&!cancel[1].cancellationReviewed) unmatched.push(cancel);
       }
       return {visible,unmatched};
     }
@@ -749,13 +784,19 @@
       }).filter(item=>billedAmount(item)>0);
       var itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
-      return {recorded:!!ledger,opening,entries,itemized,used,balance:LIVING_EXPENSE.budget-used+balanceOffset};
+      return {recorded:!!ledger,opening,entries,itemized,used:ledger?used:null,balance:ledger?LIVING_EXPENSE.budget-used+balanceOffset:null};
     }
+    function foreignPending(item){
+      return !!(item.fxPending||item.fxCurrency&&!(item.fxConfirmed===true&&Number.isSafeInteger(item.amount)&&item.amount>0));
+    }
+    function fxLabel(item){return item.fxCurrency+" "+item.fxOriginal;}
     function billedAmount(item){
+      if(foreignPending(item)) return 0;
       if(Number.isFinite(item.editedAmount)) return item.editedAmount;
       return Number.isFinite(item.statementAmount)?item.statementAmount:Number(item.amount)||0;
     }
     function purchaseAmount(item){
+      if(foreignPending(item)) return 0;
       return Number.isFinite(item.editedAmount)?item.editedAmount:Number(item.amount)||0;
     }
     function amountCorrection(item){
@@ -778,9 +819,11 @@
       return true;
     }
     function hasBillingAmount(cardId,cycle){
+      if(cardId==="living") return livingLedger(cycle).recorded;
+      var rows=billingItems(cardId,cycle);
+      if(rows.some(foreignPending)&&!rows.some(x=>billedAmount(x)>0)&&cycle>BILLING_CYCLE&&cardId!=="samsung") return false;
       if(cardId==="tossbank") return billingItems(cardId,cycle).length>0;
       if(cycle>=BILLING_CYCLE) return true;
-      if(cardId==="living") return livingLedger(cycle).recorded;
       return !!archivedStatement(cardId,cycle)||billingItems(cardId,cycle).length>0;
     }
     function cardAmount(card,cycle=activeCycle){
@@ -830,6 +873,7 @@
       return prepaid||credit?Math.max(0,amount-(prepaid||0)-(credit||0)):amount;
     }
     function affectsCardTotal(item){
+      if(foreignPending(item)) return false;
       return item.affectsBill!==false&&!/중[간도]\s*납[부입]|중도\s*입금/.test((item.detail||"")+" "+(item.merchant||""));
     }
     function cardPurchaseAmount(cardId,month){
@@ -927,7 +971,13 @@
       });
       var statementReviews=statementChecks().filter(check=>check.status==="review")
         .map(check=>["statement:"+check.key,Object.assign({recordKind:"statement-review"},check)]);
-      return transactions.concat(messages,statementReviews);
+      var pending=Object.entries(view.visible).filter(([,x])=>foreignPending(x))
+        .map(([id,x])=>[id,{...x,key:id,recordKind:"fx"}]);
+      for(var [id,u] of Object.entries(records.updates||{})){
+        if(u.status==="needs_info"&&u.result==="통화 또는 취소 근거 확인 필요")
+          pending.push([id,{recordKind:"amount-hold"}]);
+      }
+      return transactions.concat(pending,messages,statementReviews);
     }
     function syncStamp(timestamp){
       var date=new Date(timestamp);
@@ -1029,6 +1079,10 @@
     }
     function transactionMoney(item){
       var amount=billedAmount(item), money=make("div","row-money");
+      if(foreignPending(item)){
+        money.append(make("strong","",fxLabel(item)),make("small","","원화 미확정"));return money;
+      }
+      if(item.fxCurrency) money.append(make("small","",fxLabel(item)));
       if(item.paidImmediately===true&&amount>0){
         money.append(paymentMoney(amount,0),make("small","","즉시결제 · "+(item.paidOn||"날짜 미확인")));
       }else{
@@ -1060,7 +1114,7 @@
     }
     function detailsFor(card,cycle=activeCycle){
       var wrap=make("div","detail");
-      var items=billingItems(card.id,cycle).filter(item=>billedAmount(item)!==0);
+      var items=billingItems(card.id,cycle).filter(item=>foreignPending(item)||billedAmount(item)!==0);
       wrap.append(make("p","detail-title",billingPeriod(card.id,cycle)));
       if(card.statementConfirmed&&cycle===BILLING_CYCLE){
         var itemized=items.filter(affectsCardTotal).reduce((total,item)=>total+billedAmount(item),0);
@@ -1115,7 +1169,7 @@
         });
         if(checks.childElementCount) wrap.append(make("h4","detail-title","고정지출금"),checks);
         var extras=items.filter(function(item){
-          return !fixedItems.has(item)&&(item.affectsBill!==false||item.affectsBenefit===true);
+          return !fixedItems.has(item)&&(foreignPending(item)||item.affectsBill!==false||item.affectsBenefit===true);
         }).sort(sortTransactionDates);
         if(extras.length){
           wrap.append(make("h4","detail-title","기타 결제"));
@@ -1166,10 +1220,11 @@
           amountLine.append(due);
         }
         var note=card.note||card.point||"";
-        if(card.id==="living") note=livingLedger(activeCycle).recorded||activeCycle>=BILLING_CYCLE?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
+        if(card.id==="living") note=livingLedger(activeCycle).recorded?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
         var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
+        if(billingItems(card.id,activeCycle).some(foreignPending)) note="원화 미확정 · "+note;
         if(card.installment) note=card.note+" · "+card.installment.paid+"/"+card.installment.total+"회";
         value.append(make("small","",note)); summary.append(logoFor(card),name,value,make("span","toggle"));
         var meter=meterFor(card,spend); if(meter) summary.append(meter);
@@ -1201,6 +1256,16 @@
           }
           host.append(box); return;
         }
+        if(item.recordKind==="fx"||item.recordKind==="amount-hold"){
+          box.append(make("h3","review-main",item.recordKind==="fx"?item.date+" · "+fxLabel(item):"결제 정보 확인 필요"));
+          box.append(make("p","review-question",item.recordKind==="fx"?"원화 청구액 확정 전 · 합계 제외":"외화 또는 부분취소 · 명세서 대조 대기"));
+          if(item.recordKind==="fx"){
+            var confirmFx=make("button","primary","확정 원화액 입력");
+            confirmFx.type="button";confirmFx.disabled=!firebaseReady;
+            confirmFx.addEventListener("click",()=>openEntryEditor(item));box.append(confirmFx);
+          }
+          host.append(box);return;
+        }
         if(item.recordKind==="message"){
           box.append(make("h3","review-main","새 형식의 "+String(item.source||"금융")+" 문자"));
           box.append(make("p","review-question","자동 해석되지 않았습니다. 분석 요청을 누르면 기존 정보 입력과 같은 방식으로 처리합니다."));
@@ -1212,6 +1277,10 @@
         var merchant=String(item.merchant||"확인 필요").replace("(구매내용 확인 필요)","");
         box.append(make("h3","review-main",(item.date||"")+" · "+merchant+" · "+won(item.amount)));
         if(item.recordKind==="cancel-review"){
+          if(item.pairPending){
+            box.append(make("p","review-question","취소 대조 중 · 승인 내역 유지. 명세서에서 원거래와 취소액을 확인하세요."));
+            host.append(box);return;
+          }
           box.append(make("p","review-question","원래 결제를 자동으로 찾지 못했습니다. 합계를 바꿀 필요가 없으면 확인을 완료할 수 있습니다."));
           var acknowledge=make("button","primary","추가 반영 없이 확인"); acknowledge.type="button";
           acknowledge.addEventListener("click",function(){confirmCancellationReview(key,acknowledge);});
@@ -1279,6 +1348,22 @@
       });
       host.replaceChildren(list);
     }
+    function refundAuditCount(entries){
+      var rows=entries.filter(([,x])=>x.recordType==="cashback"&&x.status!=="cancelled");
+      var pending=new Set(),confirmed=new Set();
+      for(var [key,x] of rows){
+        var month=kbankRefundMonth(x);
+        if(!month&&x.cardId==="kbank"&&/^\d{2}\.\d{2}$/.test(x.date||"")&&itemCycle(x)){
+          var date=itemCycle(x).slice(0,4)+"-"+x.date.replace(".","-");
+          var matches=rows.filter(([,r])=>r.cardId===x.cardId&&r.paymentDate===date&&Math.abs(r.amount)===Math.abs(x.amount));
+          if(matches.length===1) month=kbankRefundMonth(matches[0][1]);
+        }
+        var id=x.cardId+"|"+(month||key)+"|"+Math.abs(x.amount);
+        if(kbankRefundConfirmed(x)) confirmed.add(id);
+        else if(x.status==="scheduled") pending.add(id);
+      }
+      return [...pending].filter(id=>!confirmed.has(id)).length;
+    }
     function ledgerAudit(){
       var entries=Object.entries(records.transactions||{}), groups=new Map();
       for(var [key,item] of entries){
@@ -1287,7 +1372,7 @@
       return {
         duplicateKeys:[...groups.values()].filter(count=>count>1).length,
         unmatchedCancellations:transactionView().unmatched.length,
-        pendingRefunds:entries.filter(([,item])=>item.recordType==="cashback"&&item.status==="scheduled").length,
+        pendingRefunds:refundAuditCount(entries),
         unparsedMessages:Object.values(records.messages||{}).filter(item=>item.status==="needs_info").length,
         statementDiscrepancies:statementChecks().filter(check=>check.status==="review").length
       };
@@ -1613,7 +1698,7 @@
       return !["living","kbank","tossbank"].includes(item.cardId)&&affectsCardTotal(item)&&billedAmount(item)>0;
     }
     function editVersion(item){
-      return JSON.stringify([item.detail||"",item.editedAmount??null,item.statementAmount??null,
+      return JSON.stringify([item.amount,item.fxPending,item.fxCurrency,item.fxOriginal,item.fxConfirmed,item.detail||"",item.editedAmount??null,item.statementAmount??null,
         item.paidImmediately===true,item.paidOn||"",item.excludedFromDashboard===true,item.status||""]);
     }
     function syncPaymentDate(){
@@ -1627,7 +1712,9 @@
       var form=document.getElementById("entry-edit-form");
       var fields=form.elements;
       fields.memo.value=item.detail||item.merchant||"";
-      fields.amount.value=billedAmount(item);
+      fields.amount.value=foreignPending(item)?"":billedAmount(item);
+      fields.amount.placeholder=foreignPending(item)?"명세서 확정액만 입력":"";
+      fields.amount.closest("label").firstChild.textContent=item.fxCurrency?fxLabel(item)+" · 확정 청구액 (원)":"금액 (원)";
       var payment=canPayImmediately(item);
       document.getElementById("entry-payment-fields").hidden=!payment;
       fields.paid.checked=payment&&item.paidImmediately===true;
@@ -1645,7 +1732,7 @@
       if(!item||!firebaseReady||!firebaseApi){error.textContent="연결 후 다시 시도해 주세요.";return;}
       var memo=standardDetail(fields.memo.value,item);
       var amount=fields.amount.valueAsNumber;
-      if(!memo||!Number.isSafeInteger(amount)||amount===0||Math.sign(amount)!==Math.sign(billedAmount(item))){
+      if(!memo||!Number.isSafeInteger(amount)||amount===0||(item.fxCurrency?amount<0||amount>50000000:Math.sign(amount)!==Math.sign(billedAmount(item)))){
         error.textContent="내역과 0원이 아닌 정수 금액을 입력해 주세요. 환급 금액은 음수로 입력합니다."; return;
       }
       var canPay=canPayImmediately(item);
@@ -1674,7 +1761,10 @@
           }
           var currentName=base.detail||base.merchant;
           if(memo!==currentName) base.detail=memo;
-          if(amount!==billedAmount(item)) base.editedAmount=amount;
+          if(item.fxCurrency){
+            Object.assign(base,{fxConfirmed:true,fxPending:false,amount,affectsBill:true});
+            delete base.editedAmount;
+          }else if(amount!==billedAmount(item)) base.editedAmount=amount;
           if(canPay){
             base.paidImmediately=paid;
             if(date) base.paidOn=date;
