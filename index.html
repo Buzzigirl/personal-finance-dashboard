@@ -3350,7 +3350,7 @@ function setupAgenda(){
         const origin=new Map([["work","업무"],["personal","개인"],["other","구매·판매"]]).get(row.origin)||"메모";
         rows.push({category:["work","personal","other"].includes(row.origin)?row.origin:null,dayOnly,until,title:name==="jobs"?jobNames[row.id]:name==="notes"&&row.named&&typeof row.short==="string"&&row.short.length<=80?row.short:row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
       }
-      rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
+      if(name!=="notes")rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
       parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
     }
     const {events,notes,jobs}=parts;
