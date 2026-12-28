@@ -205,7 +205,7 @@
     @media (max-width:390px) { .header { gap:6px; padding-left:8px; padding-right:8px; flex-wrap:wrap; } .header h1 { font-size:1rem; } .cycle-nav { gap:2px; } .header-sync { margin-left:auto; } }
     [data-view][hidden] { display:none; }
     [data-view], #review-section, #card-list, #stock-section, .update-box[id] { scroll-margin-top:90px; }
-    .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
+    .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
     .bottom-nav a { display:grid; place-items:center; min-height:44px; border-radius:8px; color:#435877; font-size:.78rem; font-weight:700; text-decoration:none; white-space:nowrap; }
     .bottom-nav a[aria-current="page"] { color:#1956a7; background:var(--blue-soft); }
     .home-section { margin-top:12px; }
@@ -269,6 +269,20 @@
     .gmail-import { margin-top:7px; padding:0; }
     .gmail-import summary { min-height:44px; padding:6px 11px; }
     .gmail-import #private-inbox-body { padding:0 11px 8px; }
+    #agenda .section-head {scroll-margin-top:105px}
+    #agenda-brief li,#agenda li {align-items:baseline;overflow-wrap:anywhere}
+    #agenda-brief a {flex:none}
+    #agenda-brief small,#agenda li small {text-align:right;min-width:0}
+    #agenda li small {flex:none;max-width:50%}
+    #agenda li .schedule-description small {max-width:none;text-align:left}
+    #agenda details {width:100%;min-width:0}
+    #agenda details summary {padding:6px 0;cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+    #agenda details p {margin:6px 0;color:var(--muted)}
+    #agenda-mail p {overflow-wrap:anywhere;margin:6px 0}
+    .app:has(#agenda:not([hidden])) .cycle-nav {display:none}
+    .agenda-title {display:none}
+    .app:has(#agenda:not([hidden])) .agenda-title {display:block;font-size:1.15rem}
+    @media(max-width:350px){.bottom-nav a{font-size:.72rem}}
   </style>
 </head>
 <body>
@@ -279,17 +293,19 @@
         <h1 aria-live="polite">12월 10일 명세서</h1>
         <button id="next-cycle" type="button" aria-label="다음 결제월 보기">›</button>
       </nav>
+      <strong class="agenda-title">일정</strong>
       <span id="sync-status" class="header-sync" data-state="connecting"><span>연결 중</span><i class="sync-dot" aria-hidden="true"></i></span>
     </header>
     <main>
       <div id="offline-note" class="offline">오프라인 모드입니다. 현재 입력한 내용은 다른 사용자와 공유되지 않으며 새로고침하면 사라질 수 있습니다.</div>
       <div data-view="home" id="home">
+        <section aria-label="오늘 요약"><div class="section-head"><h2>오늘</h2><a class="review-link" href="#agenda">일정 전체 보기</a></div><div id="agenda-brief"></div></section>
         <section id="review-section" class="home-section">
           <div class="section-head"><h2>확인할 일</h2><span id="review-caption"></span></div>
           <div id="review-list"></div>
         </section>
         <section class="home-section" aria-labelledby="upcoming-title">
-          <div class="section-head"><h2 id="upcoming-title">다가오는 일정</h2></div>
+          <div class="section-head"><h2 id="upcoming-title">금융 일정</h2></div>
           <div id="home-upcoming"></div>
           <p id="home-calendar-summary" class="home-status" aria-live="polite"></p>
         </section>
@@ -312,7 +328,7 @@
           <div class="gmail-tools">
             <button id="mail-persist" type="button" hidden>이 기기에서 연결 유지</button>
             <button id="gmail-connect" type="button" disabled>Gmail 연결</button>
-            <button id="gmail-disconnect" type="button" hidden>연결 종료</button>
+            <button id="gmail-disconnect" type="button" hidden>Gmail 직접 연결 해제</button>
           </div>
           <div id="mail-private" hidden>
             <p class="gmail-feedback" id="mail-private-status" role="status"></p>
@@ -325,7 +341,7 @@
           </div>
           <details>
             <summary>데이터 사용 안내</summary>
-            <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 직접 연결은 메모리에서만 유지합니다. 연결 유지 시 이 브라우저에 Firebase 로그인이 유지되며 최근 30일간 미확인 메일의 제목·요약·수신 시각·메시지 ID가 본인 전용 경로에 동기화됩니다. 확인을 누르면 맥 Mail에서 읽음으로 처리합니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
+            <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 직접 연결은 메모리에서만 유지합니다. 전체 연결 해제는 직접 연결과 이 기기의 개인 동기화를 함께 종료합니다. 일정·할 일·예약 요약은 본인 연결에서만 표시합니다. 연결 유지 시 이 브라우저에 Firebase 로그인이 유지되며 최근 30일간 미확인 메일의 제목·요약·수신 시각·메시지 ID가 본인 전용 경로에 동기화됩니다. 확인을 누르면 맥 Mail에서 읽음으로 처리합니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
           </details>
         </section>
         <details class="update-box private-inbox gmail-import home-section">
@@ -386,12 +402,20 @@
         <div class="update-body" id="stock-section"><p class="detail-title">등록된 저축·투자 정보가 없습니다.</p></div>
       </details>
       </div>
+      <div data-view="agenda" id="agenda" hidden>
+        <a href="#agenda-inbox" class="review-link">확인할 메일로 이동</a>
+        <p id="agenda-status" class="home-status" role="status"></p>
+        <div id="agenda-list"></div>
+        <div class="section-head" id="agenda-inbox"><h2>확인할 메일</h2><a href="#gmail-home" class="review-link">메일 처리</a></div>
+        <div id="agenda-mail" class="review-card"></div>
+      </div>
     </main>
     <nav class="bottom-nav" aria-label="대시보드 메뉴">
       <a href="#home" data-nav="home" aria-current="page">홈</a>
       <a href="#asset-section" data-nav="assets">자산</a>
       <a href="#insurance-section" data-nav="insurance">보험</a>
       <a href="#loan-section" data-nav="loans">대출·저축</a>
+      <a href="#agenda" data-nav="agenda">일정</a>
     </nav>
     <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
       <form id="entry-edit-form">
@@ -2109,6 +2133,14 @@
     return node;
   }
   const config={clientId:"245490835754-vh8vokd205nqa9mdm27n4h18t5u58hrh.apps.googleusercontent.com",ownerMailboxSha256:"85cbd6928e852619794853d298756e771c79ccc15c97e06bd81e73d0356ca699"};
+  window.isDashboardOwner=async user=>{
+    if(!user?.uid||!user.emailVerified||typeof user.email!=="string"||typeof user.getIdTokenResult!=="function")return false;
+    const token=await user.getIdTokenResult();
+    if(token.signInProvider!=="google.com"||token.claims?.email_verified!==true||token.claims.email!==user.email||token.claims.sub!==user.uid)return false;
+    const bytes=new TextEncoder().encode(config.clientId+"\n"+user.email.trim().toLowerCase());
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("")===config.ownerMailboxSha256;
+  };
   const gmailScope="https://www.googleapis.com/auth/gmail.modify";
   const apiBase="https://gmail.googleapis.com/gmail/v1/users/me";
   const mailQuery="in:anywhere -in:drafts {in:inbox -in:sent}";
@@ -2464,6 +2496,9 @@
     showStatus();
   }
   refresh.addEventListener("click",()=>scanMail(!scanError));
+  window.clearDashboardGmail=()=>{
+    ownerHint="";chooseAccount=false;clearSession("");
+  };
   disconnect.addEventListener("click",()=>{
     ownerHint=""; chooseAccount=false;
     clearSession("");
@@ -2491,13 +2526,154 @@
 })();
 </script>
 <script>
+function setupAgenda(){
+  const jobNames=Object.freeze({"dawn": "새벽 변경 점검", "morning": "아침 일일보고", "week-plan": "주간 계획·날씨", "finance": "자산관리·금융 점검", "security": "맥북·Codex 안전점검", "messages": "메일·메시지 점검", "operations": "자동화 운영 점검", "archive": "채팅·노트 동기화", "weekly": "주간 종합보고"});
+  const byId=id=>document.getElementById(id);
+  const el=(tag,text,css)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(css)n.className=css;return n};
+  const stamp=ms=>new Date(ms+32400000).toISOString().slice(5,16).replace("-","/").replace("T"," ");
+  const label={completed:"결과 확인",quiet:"알림 생략",unverified:"미확인",unavailable:"조회 실패",unregistered:"미등록",ok:"정상",success:"완료",failed:"실패",error:"오류",late:"지연",delayed:"지연",pending:"대기",running:"진행 중",paused:"중지",offline:"오프라인",unknown:"미확인",scheduled:"예정",missed:"누락"};
+  function parse(s){
+    if(typeof s!=="string"||!/^\d{4}-\d\d-\d\d(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d))?$/.test(s))return NaN;
+    const day=Date.parse(s.slice(0,10));
+    if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==s.slice(0,10))return NaN;
+    return Date.parse(s.length===10?s+"T00:00:00+09:00":s);
+  }
+  let cache=null,reason="본인 연결 확인 중";
+  function paint(){
+    const now=Date.now(),today=Math.floor((now+32400000)/86400000)*86400000-32400000,end=today+30*86400000;
+    const checked=parse(cache?.checkedAt),data=cache?.version===1&&checked<=now+60000&&cache.checkedAt.length>10?cache:null;
+    const offline=!navigator.onLine||data?.offline===true;
+    const state=(offline?"오프라인 · ":"")+(data?(now-checked>3600000?"갱신 지연 · ":"")+stamp(checked)+" 맥 집계 · 한국 시간":cache?"요약 형식 확인 필요":reason);
+    byId("agenda-status").textContent=state;
+    const home=byId("agenda-brief"),detail=byId("agenda-list");
+    const opened=new Set([...detail.querySelectorAll("details[open]")].map(n=>n.dataset.group));
+    home.replaceChildren();detail.replaceChildren();
+    function line(list,name,value,href){
+      const li=el("li"),a=el(href?"a":"span",name);
+      if(href)a.href=href;
+      li.append(a,el("small",value));list.append(li);
+    }
+    function group(title,info){
+      const h=el("div",null,"section-head"),list=el("ul",null,"home-schedule");
+      h.append(el("h2",title),el("span",info));detail.append(h,list);return list;
+    }
+    const parts={};
+    for(const [name,key] of [["events","start"],["notes","due"],["jobs","nextAt"]]){
+      const meta=data?.sources?.[name],atSource=parse(meta?.checkedAt);
+      const stale=data&&(now-checked>3600000||meta?.state==="stale"||now-atSource>3600000);
+      const issue=stale?"갱신 지연":meta?.state==="failed"?"갱신 실패":meta?.state==="partial"?"일부 미확인":meta&&meta.state!=="observed"?"미확인":"";
+      const raw=issue&&issue!=="일부 미확인"?null:(data?.[name]??(data?.counts?.[name]===0?[]:null));
+      const rows=[],seen=new Set();let invalid=0;
+      for(const row of Array.isArray(raw)?raw:[]){
+        if(name==="jobs"){
+          if(typeof row?.id!=="string"||!Object.hasOwn(jobNames,row.id)){invalid++;continue}
+        }
+        if(!row||typeof row.id!=="string"||!row.id.trim()||name!=="jobs"&&(typeof row.title!=="string"||!row.title.trim()||row.title.length>120)){invalid++;continue}
+        if(seen.has(row.id))continue;
+        seen.add(row.id);
+        if(name!=="jobs"&&(row.done===true||["done","cancelled","completed"].includes(row.status)))continue;
+        const value=row[key],at=parse(value),dayOnly=value?.length===10;
+        if(!Number.isFinite(at)&&(name==="events"||value!=null)){invalid++;continue}
+        if(name==="events"&&(at<(dayOnly?today:now)||at>=end))continue;
+        if(name==="notes"&&at>=end)continue;
+        const date=Number.isFinite(at)?stamp(at).slice(0,dayOnly?5:11):"기한 미정";
+        let status=Object.hasOwn(label,row.status)?label[row.status]:"미확인";
+        if(name==="jobs"&&row.status==="failed"){
+          if(row.execution==="requested"&&row.failureReason==="usage_limit"&&!row.startedAt)status="시작 전 차단";
+          else if(row.execution==="failed")status="실행 실패";
+          else status="실패 · 단계 미확인";
+        }
+        const hints=[];
+        if(name==="jobs"){
+          const slot=parse(row.scheduledAt);
+          if(Number.isFinite(slot))hints.push(stamp(slot)+" 회차");
+          else if(["failed","unverified","delayed"].includes(row.status))hints.push("회차 미확인");
+          if(row.failureReason==="usage_limit"&&row.status==="failed")hints.push("사용량 한도");
+          if(Number.isFinite(parse(row.pendingUntil)))hints.push("해당 회차 대기 "+stamp(parse(row.pendingUntil))+"까지");
+          if(parse(row.assignedAt)>at)hints.push("다음 배정 "+stamp(parse(row.assignedAt)));
+          for(const [key,name] of [["attemptCount","시도"],["resultCount","결과"]]){
+            if(Number.isSafeInteger(row[key])&&row[key]>=2)hints.push(name+" "+row[key]+(key==="attemptCount"?"회":"건"));
+          }
+          if(typeof row.schedule==="string"&&/^매(일|주 [월화수목금토일]요일) \d\d:\d\d$/.test(row.schedule))hints.push(row.schedule);
+          if(Number.isFinite(parse(row.lastSuccessAt)))hints.push("최근 성공 "+stamp(parse(row.lastSuccessAt)));
+          if(row.delivery==="unknown")hints.push("전달 미확인");
+        }
+        const origin=new Map([["work","업무"],["personal","개인"],["other","구매·판매"]]).get(row.origin)||"메모";
+        rows.push({title:name==="jobs"?jobNames[row.id]:row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
+      }
+      rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
+      parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
+    }
+    const {events,notes,jobs}=parts;
+    const alerts=jobs.rows.filter(r=>["시작 전 차단","실행 실패","실패 · 단계 미확인","실패","오류","지연","누락","오프라인","미확인","조회 실패","미등록","중지"].includes(r.status));
+    const info=p=>p.missing?p.issue||"미확인":p.rows.length+"건"+(p.invalid||p.issue?" · 일부 미확인":"");
+    const brief=el("ul",null,"home-schedule");
+    line(brief,"다음 일정",events.rows[0]?events.rows[0].date+" · "+events.rows[0].title:info(events),"#agenda");
+    line(brief,"할 일",notes.rows[0]?(notes.rows[0].overdue?"기한 경과 · ":"")+notes.rows[0].title+" · "+notes.rows[0].date+" · "+info(notes):info(notes),"#agenda-notes");
+    const missing=Math.max(0,9-jobs.rows.length);
+    const dates=[...new Set(alerts.map(r=>Number.isFinite(r.slot)?stamp(r.slot).slice(0,5):"회차 미확인"))];
+    const issues=[alerts.length?alerts.length+"건 확인 ("+dates.slice(0,3).join(", ")+(dates.length>3?" 외":"")+")":"",missing?missing+"개 미확인":"",jobs.rows.length>9?"목록 확인":"",Object.values(parts).some(p=>p.invalid||p.missing||p.issue)?"자료 미확인":""].filter(Boolean);
+    line(brief,"예외",!data?state:issues.join(" · ")||"예약 이상 표시 없음","#agenda-jobs");
+    home.append(brief);if(data)home.append(el("p",state,"home-status"));
+    for(const [part,title,id] of [[events,"오늘부터 30일","agenda-events"],[notes,"할 일·메모","agenda-notes"],[jobs,"예약 점검","agenda-jobs"]]){
+      const list=group(title,part===jobs?(part.issue||jobs.rows.length+" / 9개 수신"):info(part));list.previousElementSibling.id=id;
+      if(Number.isFinite(part.atSource))list.before(el("p","맥 조회 "+stamp(part.atSource)+(part===events?" · 서버 최신성 및 반복 일정 미확인":""),"home-status"));
+      const groups=new Map();
+      for(const r of part.rows){
+        const key=part===notes?JSON.stringify([r.origin,r.title]):groups.size;
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(r);
+      }
+      for(const [key,groupRows] of groups){
+        const r=groupRows[0];
+        if(groupRows.length>1){
+          const li=el("li"),fold=el("details");
+          fold.dataset.group=key;fold.open=opened.has(key);
+          fold.append(el("summary",r.title+" · "+groupRows.length+"건 · "+r.origin+" · "+r.date));
+          groupRows.forEach((x,i)=>fold.append(el("p",(i+1)+". "+(x.overdue?"기한 경과 · ":"")+x.date)));
+          li.append(fold);list.append(li);continue;
+        }
+        line(list,r.title+(part===notes?" · "+r.origin:""),part===jobs?r.status+(r.at===Infinity?"":" · 다음 "+r.date):(r.overdue?"기한 경과 · ":"")+r.date);
+        if(r.hints.length){const description=list.lastElementChild.firstElementChild;description.className="schedule-description";description.append(el("small",r.hints.join(" · ")))}
+      }
+      if(part===jobs&&missing)line(list,"상태 미확인",missing+"개");
+      if(!part.rows.length&&part!==jobs)line(list,part.missing||part.invalid||part.issue?part.issue||"자료 미확인":"해당 항목 없음","");
+      if(part.invalid)line(list,"형식 확인 필요",part.invalid+"건");
+    }
+  }
+  function mail(){
+    const list=byId("agenda-mail");list.replaceChildren();
+    const direct=!byId("gmail-contents").hidden,owner=!byId("mail-private").hidden;
+    const rows=direct?byId("gmail-mail-list"):owner?byId("mail-private-list"):null;
+    const headings=rows?[...rows.querySelectorAll(".gmail-row h3")]:[];
+    list.append(el("p",rows?(direct?"Gmail 직접 연결 · ":"맥 Mail · ")+(byId(direct?"gmail-scan-status":"mail-private-status").textContent||"조회 중"):"메일 연결 미확인","home-status"));
+    for(const h of headings)list.append(el("p",h.textContent,"review-main"));
+  }
+  new MutationObserver(mail).observe(byId("gmail-home"),{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
+  for(const event of ["online","offline","pageshow","hashchange"])window.addEventListener(event,paint);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint()});
+  window.setInterval(()=>{if(cache&&!document.hidden)paint()},60000);
+  mail();paint();
+  return (value,message)=>{cache=value;reason=message||"일정 요약 미확인";paint()};
+}
+const updateAgenda=setupAgenda();
+</script>
+<script>
 (async function privateMail(){
   const button=document.getElementById("mail-persist");
   const panel=document.getElementById("mail-private");
   const status=document.getElementById("mail-private-status");
   const list=document.getElementById("mail-private-list");
   const direct=document.getElementById("gmail-connect");
-  let stop;
+  let stop,epoch=0,previous;
+  function reset(message,all){
+    ++epoch;
+    stop?.();stop=null;
+    if(all)window.clearDashboardGmail?.();
+    list.replaceChildren();panel.hidden=true;status.textContent="";
+    document.getElementById("agenda-mail").replaceChildren();
+    updateAgenda(null,message);
+  }
   try{
     const [apps,authSdk,dbSdk]=await Promise.all([
       import("https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js"),
@@ -2514,8 +2690,9 @@
       status.textContent=message;
       list.replaceChildren();
     }
-    function render(snapshot){
-      const {feed,requests={}}=snapshot.val()||{};
+    function render(snapshot,current){
+      const {feed,requests={},management}=snapshot.val()||{};
+      updateAgenda(management);
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
       const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
       const stale=Date.now()-feed.checkedAt>900000;
@@ -2541,9 +2718,10 @@
         read.disabled=Boolean(requests[id]);
         read.textContent=read.disabled?"읽음 처리 대기":"확인";
         read.onclick=async()=>{
+          if(!current())return;
           read.disabled=true;
           try{await dbSdk.set(dbSdk.ref(db,root+"/requests/"+id),"read");}
-          catch{read.disabled=false;status.textContent="읽음 요청 실패 · 다시 시도해 주세요.";}
+          catch{if(!current())return;read.disabled=false;status.textContent="읽음 요청 실패 · 다시 시도해 주세요.";}
         };
         actions.append(original,read);
         row.append(title,summary,actions);
@@ -2553,28 +2731,40 @@
     const providerReady=await fetch("https://identitytoolkit.googleapis.com/v1/projects?key="+encodeURIComponent(firebaseConfig.apiKey),
       {credentials:"omit",referrerPolicy:"no-referrer"}).then(r=>r.json())
       .then(project=>project.authorizedDomains?.includes(location.hostname)).catch(()=>false);
-    authSdk.onAuthStateChanged(auth,user=>{
-      stop?.();
-      list.replaceChildren();
-      panel.hidden=!user||direct.hidden;
-      status.textContent="";
-      button.hidden=!user && !providerReady;
-      button.textContent=user?"연결 유지 해제":"이 기기에서 연결 유지";
+    async function change(user){
+      reset(user?"본인 계정 확인 중":"본인 연결 필요",previous!==undefined&&previous!==user?.uid);
+      previous=user?.uid??null;
+      const generation=epoch;
+      const current=()=>generation===epoch&&auth.currentUser?.uid===user?.uid;
+      button.hidden=!user&&!providerReady;
+      button.textContent=user?"전체 연결 해제":"이 기기에서 연결 유지";
       if(!user)return;
-      show("맥 Mail 연결 중");
-      stop=dbSdk.onValue(dbSdk.ref(db,root),render,()=>show("소유자 계정과 연결 상태를 확인해 주세요."));
-    });
+      const deny=()=>{if(current()){reset("본인 연결 확인 실패",true);show("소유자 계정과 연결 상태를 확인해 주세요.");}};
+      try{
+        if(!await window.isDashboardOwner(user)){deny();return}
+        if(!current())return;
+        show("맥 Mail 연결 중");
+        const unsub=dbSdk.onValue(dbSdk.ref(db,root),snapshot=>{
+          if(current())render(snapshot,current);
+        },deny);
+        if(current())stop=unsub;else unsub();
+      }catch{deny()}
+    }
+    authSdk.onAuthStateChanged(auth,change,()=>reset("인증 확인 실패",true));
     button.onclick=async()=>{
       button.disabled=true;
+      const signingOut=!!auth.currentUser;
       try{
-        if(auth.currentUser)await authSdk.signOut(auth);
+        if(signingOut){reset("연결 해제 중",true);await authSdk.signOut(auth);}
         else await authSdk.signInWithPopup(auth,new authSdk.GoogleAuthProvider());
-      }catch{show("Google 연결을 완료하지 못했습니다. Gmail 직접 연결을 이용할 수 있습니다.");}
+      }catch{show(signingOut?"전체 해제 실패 · 다시 시도해 주세요.":"Google 연결을 완료하지 못했습니다. Gmail 직접 연결을 이용할 수 있습니다.");}
       finally{button.disabled=false;}
     };
+    window.addEventListener("pagehide",()=>reset("본인 연결 확인 중",false));
+    window.addEventListener("pageshow",e=>{if(e.persisted)change(auth.currentUser)});
     const hideWhenDirect=()=>{panel.hidden=!direct.hidden?(!auth.currentUser&&!status.textContent):true;};
     new MutationObserver(hideWhenDirect).observe(direct,{attributes:true,attributeFilter:["hidden"]});
-  }catch{button.hidden=true;}
+  }catch{button.hidden=true;updateAgenda(null,"개인 연결 미확인");}
 })();
 </script>
 </body>
