@@ -3,21 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f4f7fb">
-  <title>12월 10일 명세서</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#f3f6fb">
+  <title>관리 대시보드</title>
   <style>
     :root {
-      --page:#f4f7fb; --surface:#fff; --soft:#f1f5fa; --line:#dce5ef;
-      --text:#142033; --muted:#6f7f94; --blue:#8acaff; --blue-soft:#e8f2ff;
-      --green:#159b70; --green-soft:#e7f8f1; --orange:#e5792d; --orange-soft:#fff0e4;
-      --purple:#7567dd; --red:#c54848; --shadow:0 7px 22px rgba(38,63,96,.07);
+      color-scheme:light;
+      --page:#f3f6fb;--bg:#f3f6fb;--surface:#fff;--soft:#f6f8fc;--line:#e1e8f1;
+      --text:#14233b;--muted:#51637b;--blue:#185adb;--blue-soft:#edf4ff;--accent:var(--blue);
+      --green:#08745a;--green-soft:#e4f8ef;--orange:#984808;--orange-soft:#fff2e2;--purple:#6644b5;--red:#bc3643;
+      --shadow:0 3px 12px #203f6906;
     }
     * { box-sizing:border-box; }
     html { scroll-behavior:smooth; }
-    body { margin:0; background:var(--page); color:var(--text); font-family:"Noto Sans KR",system-ui,sans-serif; }
+    body { margin:0; background:var(--page); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",system-ui,sans-serif; }
     button,textarea { font:inherit; }
     button { cursor:pointer; }
     .app { width:min(100%,700px); min-height:100vh; margin:0 auto; background:var(--page); }
@@ -38,15 +36,15 @@
     .sync-dot { width:8px; height:8px; border-radius:50%; background:#e5a326; }
     .header-sync[data-state="online"] .sync-dot { background:var(--green); }
     .header-sync[data-state="offline"] .sync-dot,.header-sync[data-state="error"] .sync-dot { background:var(--red); }
-    .offline { display:none; margin-bottom:8px; padding:9px 10px; border-radius:10px; background:#4a2636; color:#ffaaaa; font-size:.75rem; line-height:1.5; }
+    .offline { display:none; margin-bottom:8px; padding:9px 10px; border-radius:10px; background:#fff0f2; color:var(--red); font-size:.75rem; line-height:1.5; }
     .offline.show { display:block; }
     .summary { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
     .summary-card { grid-column:span 3; min-width:0; min-height:66px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); text-align:left; }
     .summary-card.card-totals { grid-column:span 2; min-height:70px; }
     .card-totals .summary-value { font-size:clamp(.78rem,3.65vw,1.12rem); white-space:nowrap; }
-    .summary-card.total { border-color:#1c3652; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
+    .summary-card.total { border-color:var(--line); background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
     .summary-card.pocket { grid-column:span 5; border-color:transparent; background:var(--green-soft); }
-    .summary-answer { align-self:center; justify-self:end; width:100%; max-width:88px; min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#ffc689; font-size:.65rem; line-height:1.15; text-align:center; }
+    .summary-answer { align-self:center; justify-self:end; width:100%; max-width:88px; min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:var(--orange); font-size:.65rem; line-height:1.15; text-align:center; }
     .summary-answer.clear { border:1px solid var(--line); background:var(--surface); color:var(--muted); }
     .summary-answer strong { display:block; margin-top:3px; color:var(--text); font-size:.7rem; }
     .summary-label { display:block; color:var(--muted); font-size:.76rem; font-weight:500; }
@@ -55,7 +53,7 @@
     .total .summary-value { color:var(--blue); }
     .summary-breakdown { display:grid; gap:5px; margin-top:5px; }
     .summary-breakdown div { min-width:0; }
-    .summary-breakdown div:last-child { border-top:1px solid #1c3652; padding-top:4px; }
+    .summary-breakdown div:last-child { border-top:1px solid var(--line); padding-top:4px; }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
     .pocket .summary-note{font-size:.73rem;line-height:1.55;word-break:keep-all}
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
@@ -84,7 +82,7 @@
     .toggle { width:20px; height:20px; display:grid; place-items:center; color:var(--muted); font-size:1rem; }
     .toggle::before { content:"＋"; }
     details[open] > summary .toggle::before { content:"−"; }
-    .meter { position:absolute; right:10px; bottom:5px; left:61px; height:3px; overflow:hidden; border-radius:10px; background:#1c3652; }
+    .meter { position:absolute; right:10px; bottom:5px; left:61px; height:3px; overflow:hidden; border-radius:10px; background:var(--line); }
     .meter i { display:block; width:var(--progress,0%); height:100%; border-radius:inherit; background:var(--meter,var(--blue)); }
     .detail { padding:2px 11px 9px; border-top:1px solid var(--line); background:var(--soft); }
     .point { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:9px 0; border-bottom:1px solid var(--line); }
@@ -111,7 +109,7 @@
     .editor-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
     .editor-actions button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:7px; background:var(--surface); }
     #entry-delete { color:var(--red); margin-right:auto; }
-    .editor-actions [type="submit"] { background:var(--blue); color:#061727; }
+    .editor-actions [type="submit"] { background:var(--blue); color:#fff; }
     .transactions li:first-child,.checks li:first-child { border-top:0; }
     .transactions time,.transactions span { color:var(--muted); font-size:.72rem; line-height:1.4; }
     .transactions strong { font-size:.72rem; white-space:nowrap; }
@@ -125,7 +123,7 @@
     .expense-value { min-width:78px; text-align:right; }
     .expense-value small { color:var(--muted); white-space:nowrap; }
     .pending-row .expense-value small { color:var(--orange); }
-    .pending-row { background:#3c2c24; }
+    .pending-row { background:var(--orange-soft); }
     .detail-title { margin:9px 0 3px; color:var(--muted); font-size:.68rem; font-weight:700; }
     .review-card { padding:9px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
     .review-card + .review-card { margin-top:7px; }
@@ -139,7 +137,7 @@
     .followup.show { display:block; }
     .followup label { display:block; font-size:.72rem; font-weight:700; }
     textarea { width:100%; margin-top:6px; padding:10px; resize:vertical; border:1px solid var(--line); border-radius:10px; background:var(--soft); color:var(--text); font-size:1rem; }
-    .primary { width:100%; min-height:36px; margin-top:7px; border:0; border-radius:9px; background:var(--blue); color:#061727; font-size:.75rem; font-weight:700; }
+    .primary { width:100%; min-height:36px; margin-top:7px; border:0; border-radius:9px; background:var(--blue); color:#fff; font-size:.75rem; font-weight:700; }
     .primary:disabled { opacity:.45; }
     .empty { min-height:58px; display:grid; place-items:center; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--muted); font-size:.76rem; }
     .update-box { margin-top:16px; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
@@ -163,7 +161,7 @@
     .benefit-body p { margin:6px 0 0; color:var(--muted); font-size:.66rem; line-height:1.5; }
     .benefit-body a { display:inline-block; margin-top:7px; color:var(--blue); font-size:.68rem; font-weight:700; text-decoration:none; }
     .benefit-progress { margin-top:8px; }
-    .benefit-progress div { height:5px; overflow:hidden; border-radius:10px; background:#1c3652; }
+    .benefit-progress div { height:5px; overflow:hidden; border-radius:10px; background:var(--line); }
     .benefit-progress i { display:block; width:100%; height:100%; border-radius:inherit; background:var(--green); }
     .benefit-progress small { display:block; margin-top:4px; color:var(--green); font-size:.66rem; font-weight:700; }
     .additional-title { margin:16px 0 7px; color:var(--purple); font-size:.91rem; }
@@ -173,18 +171,18 @@
     .additional-box > details > summary { min-height:44px; background:var(--soft); }
     .insurance-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; padding:9px 10px; border-radius:8px; background:var(--soft); font-size:.78rem; }
     .insurance-total strong { font-size:.94rem; }
-    .insurance-total small { margin-left:auto; color:#b6c9df; font-size:.75rem; }
+    .insurance-total small { margin-left:auto; color:var(--muted); font-size:.75rem; }
     .insurance-policy { padding:11px 0; border-bottom:1px solid var(--line); }
     .insurance-policy h4, .insurance-meta, .insurance-progress { display:flex; align-items:baseline; gap:4px 8px; }
     .insurance-policy h4 { justify-content:space-between; margin:0; font-size:.85rem; }
     .insurance-policy h4 strong { flex:none; white-space:nowrap; }
-    .insurance-meta, .insurance-progress, .insurance-note { margin:5px 0 0; color:#b6c9df; font-size:.75rem; line-height:1.45; }
+    .insurance-meta, .insurance-progress, .insurance-note { margin:5px 0 0; color:var(--muted); font-size:.75rem; line-height:1.45; }
     .insurance-meta, .insurance-progress { flex-wrap:wrap; }
     .insurance-status { display:inline-block; padding:2px 6px; border-radius:5px; background:var(--soft); font-weight:700; }
-    .insurance-status.paid { background:var(--green-soft); color:#6be6b6; }
-    .insurance-status.pending { background:var(--orange-soft); color:#ffc689; }
+    .insurance-status.paid { background:var(--green-soft); color:var(--green); }
+    .insurance-status.pending { background:var(--orange-soft); color:var(--orange); }
     .insurance-progress { justify-content:space-between; margin-top:7px; }
-    .insurance-progress strong { color:#8acaff; }
+    .insurance-progress strong { color:var(--blue); }
     .insurance-policy .living-meter { margin-top:4px; }
     .insurance-policy .living-meter i { background:#3474c6; }
     .insurance-child { margin-top:9px; }
@@ -215,18 +213,18 @@
     [data-view], #review-section, #card-list, #stock-section, .update-box[id] { scroll-margin-top:90px; }
     .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
     .bottom-nav a { display:grid; place-items:center; min-height:44px; border-radius:8px; color:#435877; font-size:.78rem; font-weight:700; text-decoration:none; white-space:nowrap; }
-    .bottom-nav a[aria-current="page"] { color:#8acaff; background:var(--blue-soft); }
+    .bottom-nav a[aria-current="page"] { color:var(--blue); background:var(--blue-soft); }
     .home-section { margin-top:12px; }
     .home-schedule { list-style:none; margin:0; padding:3px 11px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
     .home-schedule li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; font-size:.8rem; }
     .home-schedule li+li { border-top:1px solid var(--line); }
-    .home-schedule a, .review-link { color:#8acaff; font-size:.8rem; font-weight:700; text-underline-offset:2px; }
-    .home-schedule time { color:#b6c9df; white-space:nowrap; }
-    .home-status { margin:5px 3px 0; color:#b6c9df; font-size:.75rem; }
+    .home-schedule a, .review-link { color:var(--blue); font-size:.8rem; font-weight:700; text-underline-offset:2px; }
+    .home-schedule time { color:var(--muted); white-space:nowrap; }
+    .home-status { margin:5px 3px 0; color:var(--muted); font-size:.75rem; }
     .home-schedule .schedule-description { min-width:0; display:grid; gap:2px; }
-    .home-schedule small { color:#b6c9df; font-size:.72rem; }
-    .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:#6be6b6; font-size:.64rem; font-weight:700; white-space:nowrap; }
-    .statement-badge.pending { background:var(--orange-soft); color:#ffc689; }
+    .home-schedule small { color:var(--muted); font-size:.72rem; }
+    .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:var(--green); font-size:.64rem; font-weight:700; white-space:nowrap; }
+    .statement-badge.pending { background:var(--orange-soft); color:var(--orange); }
     .issuer-due { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
     .statement-due { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:2px 5px; }
     @media (max-width:430px) { .statement-due { flex-direction:column-reverse; align-items:flex-end; } }
@@ -236,22 +234,22 @@
     .private-inbox p { margin:5px 0; font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; }
     .private-tools,.private-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
     .private-tools { margin:8px 0; }
-    .private-tools button,.private-actions button,.private-actions a,.private-import { display:inline-grid; place-items:center; min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:#8acaff; font:inherit; font-size:.77rem; font-weight:700; text-decoration:none; cursor:pointer; }
-    .private-actions button:disabled { color:#b6c9df; background:var(--soft); cursor:default; }
+    .private-tools button,.private-actions button,.private-actions a,.private-import { display:inline-grid; place-items:center; min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--blue); font:inherit; font-size:.77rem; font-weight:700; text-decoration:none; cursor:pointer; }
+    .private-actions button:disabled { color:var(--muted); background:var(--soft); cursor:default; }
     .private-import { position:relative; }
     .private-import input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
     .private-import:focus-within { outline:2px solid var(--blue); }
     .private-inbox form label { display:block; margin:6px 0; font-size:.8rem; }
     .private-inbox input[type="password"] { display:block; width:min(100%,310px); margin-top:3px; padding:8px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:1rem; }
-    .private-note,.private-inbox time { color:#b6c9df; font-size:.75rem; }
-    .private-feedback { display:block; margin:6px 0; color:#8acaff; font-size:.8rem; }
+    .private-note,.private-inbox time { color:var(--muted); font-size:.75rem; }
+    .private-feedback { display:block; margin:6px 0; color:var(--blue); font-size:.8rem; }
     .private-feedback:empty { display:none; }
-    .private-feedback.error { color:#ffaaaa; }
+    .private-feedback.error { color:var(--red); }
     .private-mail { margin-top:6px; padding:8px; border:1px solid var(--line); border-radius:9px; }
     .private-mail summary { display:list-item; min-height:0; padding:3px 0; overflow-wrap:anywhere; list-style:revert; cursor:pointer; font-size:.82rem; font-weight:700; }
     .private-status { margin-left:5px; padding:2px 5px; border-radius:4px; background:var(--soft); color:var(--muted); font-size:.72rem; white-space:nowrap; }
-    .private-status.pending { background:var(--orange-soft); color:#ffc689; }
-    .private-status.done { background:var(--green-soft); color:#6be6b6; }
+    .private-status.pending { background:var(--orange-soft); color:var(--orange); }
+    .private-status.done { background:var(--green-soft); color:var(--green); }
 
     #gmail-home [hidden] { display:none!important; }
     .gmail-header,.gmail-tools { display:flex; align-items:center; gap:6px; }
@@ -261,19 +259,19 @@
     #gmail-home button,#gmail-home .gmail-link { min-height:44px; padding:5px 10px; border:0; border-radius:9px; background:var(--soft); color:var(--text); font:inherit; font-size:.8rem; font-weight:700; }
     #gmail-home button:disabled { opacity:.52; cursor:default; }
     #gmail-home .gmail-link { display:inline-flex; align-items:center; text-decoration:none; }
-    #gmail-home .gmail-done { background:#1c3652; color:#8acaff; }
-    #gmail-home .gmail-delete { color:#ffaaaa; }
+    #gmail-home .gmail-done { background:var(--line); color:var(--blue); }
+    #gmail-home .gmail-delete { color:var(--red); }
     .gmail-row { padding:12px 0; border-bottom:1px solid var(--line); }
     .gmail-row:last-child { border-bottom:0; }
     .gmail-row h3,.gmail-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #gmail-home .gmail-row h3 { margin:0; font-size:.92rem; }
-    #gmail-home .gmail-summary { color:#b6c9df; margin:3px 0 8px; font-size:.78rem; }
+    #gmail-home .gmail-summary { color:var(--muted); margin:3px 0 8px; font-size:.78rem; }
     .gmail-row-actions { display:flex; gap:5px; justify-content:flex-end; }
-    #gmail-home .gmail-feedback,.gmail-empty { color:#b6c9df; font-size:.76rem; }
+    #gmail-home .gmail-feedback,.gmail-empty { color:var(--muted); font-size:.76rem; }
     #gmail-home .gmail-feedback:empty { display:none; }
     #gmail-home .gmail-feedback.error { color:var(--red); }
-    .gmail-count { color:#8acaff; font-weight:800; font-size:.83rem; }
-    #gmail-home details summary { min-height:32px; padding:0; color:#b6c9df; font-size:.75rem; }
+    .gmail-count { color:var(--blue); font-weight:800; font-size:.83rem; }
+    #gmail-home details summary { min-height:32px; padding:0; color:var(--muted); font-size:.75rem; }
     .gmail-import { margin-top:7px; padding:0; }
     .gmail-import summary { min-height:44px; padding:6px 11px; }
     .gmail-import #private-inbox-body { padding:0 11px 8px; }
@@ -291,12 +289,11 @@
     .agenda-title {display:none}
     .app:has(#agenda:not([hidden])) .agenda-title {display:block;font-size:1.15rem}
     @media(max-width:350px){.bottom-nav a{font-size:.72rem}}
-      :root{color-scheme:dark;--page:#091320;--surface:#112237;--soft:#172c43;--line:#293e54;--text:#f0f5fc;--muted:#afc0d6;--blue:#87cbff;--blue-soft:#183855;--green:#66e6b0;--green-soft:#143c39;--red:#ff9397;--orange:#ffc686;--orange-soft:#48321e;--purple:#b9afff;--accent:#63f0d0;--shadow:none}
     body{font-variant-numeric:tabular-nums;line-height:1.48;letter-spacing:-.018em}
     .app{width:min(100%,1120px)}
     .app [hidden]{display:none!important}
     main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-    .header{min-height:60px;align-items:center;background:#091320f5;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:grid;grid-template-columns:1fr auto;gap:4px}
+    .header{min-height:60px;align-items:center;background:#fff;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:grid;grid-template-columns:1fr auto;gap:4px}
     .brand{font-size:1.06rem;letter-spacing:-.04em}
     .cycle-nav{display:none;justify-content:center}
     .app:has(#asset-section:not([hidden])) .cycle-nav{display:flex;grid-column:1/-1;grid-row:2}
@@ -305,9 +302,9 @@
     .header-sync{border:0;background:none;padding:0 2px;min-height:44px;grid-column:2;grid-row:1;font-size:.96rem;letter-spacing:.04em}
     .header-sync b{font-weight:650}
     #sync-info{position:absolute;right:12px;top:calc(50px + env(safe-area-inset-top));padding:14px;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:12px;font-size:.82rem;box-shadow:0 12px 28px #0006}
-    .bottom-nav{width:min(100%,1120px);background:#0e1d2ff7;padding-inline:5px;box-shadow:0 -6px 18px #040b1450}
+    .bottom-nav{width:min(100%,1120px);background:#fff;padding-inline:5px;box-shadow:0 -6px 18px #1834520c}
     .bottom-nav a{font-size:clamp(.68rem,3.15vw,.87rem);color:var(--muted);min-height:46px;letter-spacing:-.04em}
-    .bottom-nav a[aria-current=page]{color:var(--accent);background:#16343d;box-shadow:inset 0 2px #56dfc6}
+    .bottom-nav a[aria-current=page]{color:var(--accent);background:var(--blue-soft);box-shadow:inset 0 2px var(--blue)}
     .app a:not([data-nav]){color:var(--blue)}
     button,input,select,textarea,dialog{color:var(--text)}
     #home{max-width:1100px;margin:auto}
@@ -315,7 +312,7 @@
     .planner section,.planner aside{min-width:0}
     .planner h2{margin:0 0 12px;font-size:1.01rem;font-weight:700}
     .planner p{margin:5px 0;font-size:.8rem;color:var(--muted)}
-    .today-panel{background:linear-gradient(125deg,#122942,#0f2035);border-radius:20px;padding:19px 16px;border:1px solid #294662}
+    .today-panel{background:linear-gradient(125deg,var(--soft),var(--soft));border-radius:20px;padding:19px 16px;border:1px solid var(--line)}
     .today-panel h2{font-size:1.55rem;letter-spacing:-.055em;margin:2px 0 18px}
     .today-panel .daytag{font-size:.82rem;color:var(--accent);font-weight:700}
     .planner .slot{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:baseline;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:.92rem;overflow-wrap:anywhere;text-decoration:none}
@@ -334,7 +331,7 @@
     .week-strip b{font-size:.95rem;color:var(--text)}
     .week-strip small{font-size:.68rem;min-height:1em}
     .week-strip .is-today b{color:var(--accent)}
-    .planner button[aria-pressed=true],#reports .week-strip button[aria-pressed=true]{background:#18364b;color:var(--text);box-shadow:inset 0 -2px #66cfda}
+    .planner button[aria-pressed=true],#reports .week-strip button[aria-pressed=true]{background:var(--blue-soft);color:var(--text);box-shadow:inset 0 -2px var(--blue)}
     .note-tabs{grid-template-columns:repeat(3,1fr);background:var(--surface);border-radius:10px}
     .planner .subtle{font-size:.75rem;line-height:1.7}
     .planner a.action-link{display:block;padding:12px 0;border-top:1px solid var(--line);font-size:.88rem;text-decoration:none}
@@ -378,10 +375,10 @@
 #agenda>details>summary{cursor:pointer;min-height:44px;padding:12px;font-size:.88rem}
 @media(min-width:780px){#reports{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
 #asset-section:not([data-owner])>:not(#asset-locked),#asset-section[data-owner] #asset-locked{display:none!important}
-#reports summary small.failure{color:#ff929b}
-#reports summary small.attention{color:#ffd188}
+#reports summary small.failure{color:var(--red)}
+#reports summary small.attention{color:var(--orange)}
 #reports summary small.normal{color:var(--muted)}
-#reports summary small.success{color:#67edc8}
+#reports summary small.success{color:var(--green)}
 .header .brand{grid-row:1;grid-column:1;min-width:0}
 .header #sync-status{display:flex;visibility:visible;align-self:center;justify-self:end;z-index:1}
 .header #sync-info{z-index:2}
@@ -398,19 +395,19 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
 .month-head h2{margin:0}.month-head small,.policy-head small{color:var(--muted);font-size:.76rem}
 .planner .month-head button{color:var(--accent);padding-inline:10px}
 .date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;margin:8px 0}
-.date-grid>b,.date-grid time{font-size:.8rem;color:#c4d5e5}.date-grid>b{padding-bottom:6px}
-.date-grid>div{background:#112238;min-height:55px;border-radius:5px;padding:5px 1px;min-width:0}
+.date-grid>b,.date-grid time{font-size:.8rem;color:var(--muted)}.date-grid>b{padding-bottom:6px}
+.date-grid>div{background:var(--soft);min-height:55px;border-radius:5px;padding:5px 1px;min-width:0}
 .date-grid>div:empty{background:transparent}
-.date-grid .current-date{box-shadow:inset 0 0 0 1px #6ee1d5;background:#133247}
-.date-grid .current-date time{color:#84fff1;font-weight:800}
-.date-item{display:block;border-radius:4px;margin-top:4px;padding:3px 1px;background:#203f5b;font-size:clamp(12px,3vw,13px);line-height:1.42;overflow-wrap:anywhere;word-break:break-all;color:#ebf5ff;text-decoration:none}
-.memo-lines h3,.contracts h3{font-size:.95rem;color:#90dfdf;margin:18px 0 7px}
+.date-grid .current-date{box-shadow:inset 0 0 0 1px var(--blue);background:var(--blue-soft)}
+.date-grid .current-date time{color:var(--green);font-weight:800}
+.date-item{display:block;border-radius:4px;margin-top:4px;padding:3px 1px;background:var(--blue-soft);font-size:clamp(12px,3vw,13px);line-height:1.42;overflow-wrap:anywhere;word-break:break-all;color:var(--text);text-decoration:none}
+.memo-lines h3,.contracts h3{font-size:.95rem;color:var(--green);margin:18px 0 7px}
 .memo-lines>div{padding:9px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .memo-lines>div:before{content:'· ';color:var(--accent)}
 .memo-lines small{margin-left:6px;color:var(--muted)}
 .elapsed{color:var(--muted)}
 #members{display:none}.contracts article{padding:10px 0;border-top:1px solid var(--line);line-height:1.55;font-size:.88rem}
-.contracts article p,.contracts p{font-size:.8rem;color:#b2c5dc;margin:4px 0}
+.contracts article p,.contracts p{font-size:.8rem;color:var(--muted);margin:4px 0}
 .contracts .policy-head{font-weight:700}.policy-head button{min-width:44px;min-height:44px}
 #insurance-section>.update-body{display:block}
 #stock-section h3:not(:first-child){margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
@@ -418,8 +415,8 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
 #gmail-home:has(#mail-persist[hidden]){display:none}
 @media(min-width:780px){.planner .memo-panel{grid-row:1/span 2}.date-grid>div{min-height:66px}}
 .family-summary{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.family-summary>div{border-radius:8px;background:#18334a;padding:9px;display:grid;gap:4px}
-.family-summary small{color:#c2d9eb}
+.family-summary>div{border-radius:8px;background:var(--blue-soft);padding:9px;display:grid;gap:4px}
+.family-summary small{color:var(--muted)}
 .memo-lines>div.month-head{border:0;padding:0}
 .memo-lines>div.month-head:before{display:none}
 .memo-lines .month-head small{margin:12px 0 0}
@@ -427,9 +424,214 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
 #loan-body details summary{display:block;min-height:44px;line-height:44px;font-size:.9rem}
 #loan-body details summary:after{content:'＋';float:right}
 #loan-body details[open] summary:after{content:'−'}
+/* Common surfaces and controls */
+html{scroll-behavior:auto;scroll-padding-block:86px calc(90px + env(safe-area-inset-bottom))}
+body{letter-spacing:-.023em;line-height:1.55;-webkit-text-size-adjust:100%}
+:is(a,button,input,select,summary,textarea):focus-visible{outline:3px solid #2465eb;outline-offset:2px}
+button,summary,a{touch-action:manipulation}
+.glyph{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+:is(h2,h3) .glyph{color:var(--blue);margin:0 7px 3px 0}
+.header{padding:calc(5px + env(safe-area-inset-top)) 18px 5px;min-height:58px;background:var(--page);border:0;box-shadow:none;align-items:center;gap:0}
+.header .brand{font-size:1.17rem;font-weight:750;letter-spacing:-.05em}
+#sync-status{color:var(--red);letter-spacing:.01em;gap:6px;font-size:.89rem}
+#sync-status[data-state=online]{color:var(--green)}
+#sync-status:before{content:"!";display:grid;place-items:center;background:var(--red);color:white;border-radius:50%;width:15px;height:15px;font-size:11px;font-weight:800}
+#sync-status[data-state=online]:before{content:"";width:8px;height:8px;background:var(--green);box-shadow:0 0 0 4px #d9f3e9;margin-right:3px}
+#sync-info{background:white;box-shadow:0 8px 30px #1b355d22;max-width:90vw}
+main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
+.bottom-nav{background:white;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0;box-shadow:0 -4px 20px #1e365509}
+.bottom-nav a{align-content:center;gap:4px;min-height:53px;color:#576882;font-size:clamp(.74rem,3.2vw,.85rem);font-weight:600}
+.bottom-nav .glyph{width:23px;height:23px}
+.bottom-nav a[aria-current=page]{background:transparent;box-shadow:none;color:var(--blue);font-weight:800}
+.bottom-nav a[aria-current=page] .glyph{fill:#e4efff;stroke-width:2.2}
+.planner{margin:0;gap:14px}
+.planner .block,.planner .today-panel,#reports section,.update-box,.finance-card,.review-card,.home-schedule{background:var(--surface);border:1px solid #e6ecf5;box-shadow:var(--shadow);border-radius:20px}
+.planner .block,.planner .today-panel,#reports section{padding:16px}
+.planner .today-panel{min-height:0;padding:18px 18px 12px}
+.today-panel .daytag{color:var(--blue);font-size:.87rem;letter-spacing:0}
+.planner .today-panel h2{font-size:1.56rem;line-height:1.36;margin:2px 0 12px}
+.planner h2,#reports h2,.section-head h2,.update-box h2{font-size:1.1rem;letter-spacing:-.045em}
+.planner p,#reports p,#reports small{font-size:.86rem}
+.today-panel p{padding:0 0 10px}
+.planner .slot{grid-template-columns:58px minmax(0,1fr);position:relative;gap:22px;min-height:48px;align-items:center;padding:12px 0;border-color:#edf1f6;font-size:1rem}
+.planner .slot time{font-size:.87rem;color:var(--muted);font-weight:600}
+.planner .slot strong{font-weight:650;letter-spacing:-.03em}
+.planner .slot:before{content:"";position:absolute;left:61px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#98b5e9}
+.planner .slot.active:before{background:#0e9171;box-shadow:0 0 0 4px #d8f6ec}
+.slot.active strong,.slot.active time{color:#096957}
+.slot em{font-size:.75rem;white-space:nowrap;color:var(--blue);background:#e9f2ff;padding:3px 6px;border-radius:6px}
+.slot.active em{color:#07664c;background:#ddf7ef}
+.planner .month-list{padding:10px 10px 14px}
+.month-list .month-head{padding-inline:5px}
+.month-head h2{margin:0;display:flex;align-items:center}
+.planner .month-head button{font-size:.88rem;font-weight:650;padding-inline:8px}
+.month-head button:after{content:" ›";font-size:1.1rem}
+.date-grid{gap:0;margin:8px -2px 12px}
+.date-grid>b{font-size:.81rem;padding:0 0 8px}
+.date-grid>b,.date-grid time{color:var(--muted)}
+.date-grid>div,.date-grid>div:empty{background:white;border-radius:0;min-height:50px;border-top:1px solid #edf1f6;padding:5px 1px}
+.date-grid time{display:inline-grid;place-items:center;font-size:.9rem;color:#26354b;min-width:27px;min-height:27px;font-weight:550}
+.date-grid>b:first-child,.date-grid>div:nth-child(7n+1) time{color:#c13548}
+.date-grid>b:nth-child(7),.date-grid>div:nth-child(7n) time{color:#185adb}
+.date-grid>div.current-date{background:#f2f7ff;box-shadow:none;border-radius:8px}
+.date-grid>div.current-date time{background:var(--blue);border-radius:50%;color:white;font-weight:750}
+.date-item,.app a.date-item:not([data-nav]){background:#e8f1ff;color:#184bb4;font-size:.78rem;font-weight:600;line-height:1.4;margin:3px 0 0;word-break:break-all;white-space:normal;letter-spacing:-.04em}
+.date-grid .special{background:#f0eaff;color:#6433a6}
+.date-grid .deadline,.app a.deadline:not([data-nav]){background:#ffefed;color:#ad3742}
+.month-row{display:grid;grid-template-columns:36px 46px 1fr;gap:5px;align-items:baseline;padding:9px 3px;border-top:1px solid #edf1f6;font-size:.88rem;overflow-wrap:anywhere;text-decoration:none}
+.month-row time{font-weight:650;color:var(--blue)}.month-row span{font-size:.8rem;color:var(--muted)}
+.month-overflow{margin:8px 4px}
+.month-list p.subtle{margin:2px 5px 0;font-size:.76rem}
+.memo-panel .month-head small{font-size:.77rem;color:var(--muted)}
+.memo-lines h3{color:var(--text);font-size:.97rem;line-height:1.55}
+.memo-lines h3 .glyph{height:18px;width:18px}
+#notes-work h3 .glyph{color:var(--purple)}
+#notes-other h3 .glyph{color:var(--green)}
+.memo-lines>div:not(.month-head){font-size:.92rem;border-color:#eef2f8;line-height:1.6;padding:10px 0 10px 19px;position:relative;overflow-wrap:anywhere}
+.memo-lines>div:not(.month-head):before{content:"";position:absolute;left:1px;top:18px;width:7px;height:7px;background:#9cb6e8;border-radius:3px}
+.memo-lines>div.needs-check:before{background:#d76b28;border-radius:50%}
+.needs-check small:first-child{background:#fff2e2;color:#92410a;padding:2px 5px;border-radius:5px;white-space:nowrap}
+/* Finance and payment controls */
+.cycle-nav{gap:10px}.cycle-nav button{font-size:1.4rem;color:var(--blue);background:white;border-radius:13px}
+.cycle-nav h1{font-size:1.05rem}
+.summary{gap:7px;margin-top:8px}
+.summary-card.card-totals{padding:12px 9px;grid-column:span 2;border:0}
+.card-totals .summary-value{font-size:clamp(.89rem,3.7vw,1.1rem);white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.summary-label,.summary-note{font-size:.78rem;line-height:1.45}
+.summary-card.total{background:white}
+.summary-card.pocket{grid-row:1;grid-column:1/6;padding:15px 12px;background:#e1edff;border-radius:17px}
+.pocket .summary-value{color:#114cc4;font-size:1.55rem}.pocket-add{border-radius:14px;background:white;color:var(--blue);font-size:1.38rem}
+.summary-answer,.summary-answer.clear{grid-row:1;grid-column:6;min-height:100%;border:0;border-radius:16px;font-size:.8rem;padding:6px 4px;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+.summary-answer strong{font-size:.91rem;margin-top:6px}
+.section-head{margin:22px 4px 10px}.section-head span{font-size:.8rem}
+.finance-card summary{height:auto;min-height:76px;gap:8px;padding:12px;grid-template-columns:38px minmax(0,1fr) minmax(76px,auto) 16px}
+.logo,.logo img{height:38px;width:38px;border-radius:12px}
+.logo{background:var(--blue-soft);color:var(--blue);font-weight:750}.logo.mm-mine{background:#bc3947;color:white}
+.card-name strong,.card-value strong{font-size:.93rem;letter-spacing:-.035em}
+.card-name small,.card-value small,.transaction-row small,.checks li,.checks li strong,.transactions time,.transactions span,.transactions strong,.row-money small,.point small,.point span,.point strong,.home-status{font-size:.8rem}
+.card-name strong,.card-name small,.card-value small,.row-money small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.card-name strong{word-break:keep-all}
+.card-value{max-width:36vw}.card-value strong,.transactions strong,.checks strong{white-space:normal;overflow-wrap:anywhere}
+.card-payment{flex-wrap:wrap;white-space:normal}
+.meter{bottom:6px;right:30px;left:58px}
+.toggle{font-size:1.1rem;color:var(--muted)}
+.editor-actions{flex-wrap:wrap}.entry-editor{box-shadow:0 20px 80px #0d25532b;border:0;border-radius:22px;padding:20px}
+.entry-editor :is(input:not([type=checkbox]),select,textarea){background:#f5f8fc;min-height:46px;color:var(--text);border:1px solid #ccd9e8;border-radius:11px;padding:9px}
+.entry-editor button,.item-edit,.review-card button,.update-box button{min-height:44px;min-width:44px}
+.editor-actions [type=submit]{background:var(--blue);color:white}
+.item-edit{color:var(--blue);font-size:1rem}
+.entry-editor::backdrop{background:#10234466}
+.update-box{margin-top:12px}
+.update-box>summary{min-height:56px;padding:12px 16px}
+.update-body{padding:5px 16px 14px}
+#insurance-section,#loan-section{margin-top:0}
+#insurance-section>.update-body{border:none;padding-top:14px}
+.family-summary{gap:7px;margin-top:10px}
+.family-summary>div{padding:12px;background:#edf4ff;grid-template-columns:20px 1fr;align-items:center;gap:4px 7px}
+.family-summary .glyph{width:18px;height:18px;color:var(--blue)}
+.family-summary>div:nth-child(2){background:#e3f8f2}
+.family-summary>div:nth-child(2) .glyph{color:var(--green)}
+.family-summary>div:nth-child(n+3){background:#f3f5f9}
+.family-summary>div:nth-child(n+3) .glyph{color:var(--muted)}
+.family-summary strong{font-size:.94rem}
+.family-summary small{grid-column:1/-1;font-size:.84rem;color:#415371}
+.contracts h3{font-size:1.04rem;color:var(--blue);margin-top:20px}
+.contracts article{padding:13px 0;font-size:.95rem}
+.contracts article p,.contracts p{line-height:1.52;color:var(--muted);font-size:.86rem}
+.contracts article p:first-of-type{color:#35465e;font-weight:600}
+#loan-body .point,#stock-section .point{gap:3px 8px;padding:12px 0}
+#loans .point span,#loans .point strong{font-size:.92rem;color:var(--text)}
+#loans .point small{font-size:.82rem;line-height:1.55}
+#loan-body .point:first-of-type strong{font-size:1.35rem;color:var(--blue)}
+#loans .detail-title{font-size:1rem;color:var(--text);margin:14px 0 5px}
+#stock-section h3:not(:first-child){margin:18px -16px 0;border-top:12px solid var(--page);padding:18px 16px 2px}
+#loan-body details{color:var(--muted)}
+#reports{gap:14px;margin:0}
+#reports h2{display:flex;align-items:center}
+.report-request{display:grid;grid-template-columns:26px 1fr;gap:4px 9px;padding:15px 0;border-color:#e8edf5}
+.report-request b{grid-row:1/3;display:grid;place-items:center;width:25px;height:25px;font-size:.85rem;border-radius:9px;background:#e9f1ff;color:#124ec9}
+.report-request strong{font-size:.97rem;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;font-weight:650}
+.report-request small{grid-column:2}
+#reports .week-strip button[aria-pressed=true]{background:var(--blue-soft);color:#144dc4;box-shadow:inset 0 -2px var(--blue)}
+#reports .week-strip button:disabled{color:#657488}
+#reports summary{font-size:.89rem}
+#reports summary small{font-weight:650;line-height:1.35}
+#reports summary small.success{color:var(--green)}
+#reports summary small.attention{color:var(--orange)}
+#reports summary small.failure{color:var(--red)}
+#reports summary small.normal{color:var(--muted)}
+@media(max-width:360px){
+ main{padding-inline:8px}.planner .block,#reports section{padding:12px}.planner .month-list{padding-inline:7px}
+ .bottom-nav a{font-size:.73rem}.finance-card summary{gap:6px;grid-template-columns:32px minmax(0,1fr) minmax(66px,auto) 14px;padding:11px 9px}
+ .logo,.logo img{height:32px;width:32px}.meter{left:47px}
+ .summary-card.card-totals{grid-column:span 3}.summary-card.card-totals:nth-child(3){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+ .card-value{max-width:34vw}.transactions li.editable-row,.checks li.editable-row{grid-template-columns:var(--row-start) minmax(0,1fr) 44px;gap:3px}
+ .editable-row .row-money{grid-column:2/4;display:flex;align-items:baseline;flex-wrap:wrap;gap:7px}
+ .entry-editor{padding:14px}
+}
+@media(min-width:780px){
+ main{padding-inline:22px}.header{padding-inline:28px;min-height:72px}.header .brand{font-size:1.4rem}
+ .bottom-nav{border-radius:20px 20px 0 0;max-width:870px}.bottom-nav a{display:flex;gap:9px;align-items:center;justify-content:center;min-height:49px;font-size:.95rem}
+ .planner{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:18px;grid-template-rows:auto 1fr}
+ .planner .today-panel,.planner .block,#reports section{padding:22px 24px}
+ .date-grid>div{min-height:66px}.planner .memo-panel{grid-row:1/span 2}
+ #loans:not([hidden]),#reports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+ #loans,#agenda,[data-view=insurance]{max-width:none}#savings-section{margin-top:0}
+ .contracts{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+ .contracts>.family-summary,.contracts>p{grid-column:1/-1}
+ .card-list{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .card-list details[open]{grid-column:1/-1}
+}
+.date-grid .date-item{word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.logo .glyph{width:22px;height:22px}
+#summary{display:flex;flex-direction:column;gap:8px}
+#summary .pocket{padding:16px 18px;gap:8px}
+#summary .pocket small{font-size:.82rem;line-height:1.5;color:#28517c}
+#summary .pocket .summary-value{overflow-wrap:anywhere;white-space:normal}
+#summary .summary-answer{display:flex;align-items:center;justify-content:space-between;max-width:none;min-height:46px;font-size:.91rem;padding:10px 16px}
+#summary .summary-answer strong{margin:0}
+#summary .summary-answer strong:after{content:"  ›";color:var(--blue)}
+#summary .card-totals{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:48px;padding:14px 16px}
+#summary .card-totals .summary-label{font-size:.9rem;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#summary .card-totals .summary-value{font-size:1rem;text-align:right;margin:0;color:var(--text)}
+#summary .summary-breakdown,#summary .card-totals small{grid-column:1/-1;margin:0}
+#summary .summary-breakdown{gap:9px}
+#summary .summary-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#summary .summary-breakdown>div:last-child{padding-top:9px}
+#summary .summary-breakdown>div:last-child .summary-value{color:var(--blue)}
+#summary .summary-breakdown .summary-value{flex:none}
+#summary .issuer-due{flex-wrap:wrap;max-width:48vw;justify-content:flex-end}
+#stock-section{display:contents}
+.portfolio{margin-top:14px;padding:18px;background:white;border:1px solid var(--line);border-radius:20px;min-width:0}
+.portfolio h2{font-size:1.1rem;margin:0}
+#savings-section .glyph{color:#00785e}
+#equity-section .glyph{color:#6944c0}
+#loans .portfolio>.point:first-of-type{margin-top:12px}
+#loans .point strong{max-width:100%;overflow-wrap:anywhere;text-align:right;margin-left:auto}
+#loans .valuation strong{font-size:1.23rem;color:#5731ac}
+#loans .point small{overflow-wrap:anywhere}
+.contracts .policy-head>span:last-of-type{color:#144caa}
+.contracts article .cycle-paid{color:#00644a;font-weight:700}
+.contracts article .cycle-state{color:#70470a;font-weight:650}
+.contracts article .paid-total{font-size:.94rem;color:var(--text)}
+.contracts article .policy-missing{font-size:.82rem}
+.question-sources{background:#f3f6fb;border-radius:12px;padding:10px 12px;color:#435877;font-size:.85rem;line-height:1.65}
+.report-request small{line-height:1.5;font-size:.83rem}
+@media(min-width:830px){
+ #summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto auto;align-items:stretch}
+ #summary .pocket{grid-row:1;grid-column:1}
+ #summary .summary-answer{grid-row:2;grid-column:1}
+ #summary .card-totals{grid-column:2;grid-row:auto}#summary .card-totals:last-child{grid-column:1;grid-row:3}
+ #summary .card-totals.total{grid-row:1}#summary .card-totals:nth-child(4){grid-row:2/4}
+ #summary .pocket .summary-value{font-size:1.85rem}
+ #loans:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto 1fr}
+ #loans #equity-section{grid-column:2;grid-row:1/3}
+ #loans .portfolio{margin-top:0}
+}
 </style>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><symbol id="ic-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol><symbol id="ic-assets" viewBox="0 0 24 24"><path d="M3 8V6a2 2 0 0 1 2-2h13v4M5 8h14a2 2 0 0 1 2 2v9H5a2 2 0 0 1-2-2V6a2 2 0 0 0 2 2Zm16 4h-5a2 2 0 0 0 0 4h5"/></symbol><symbol id="ic-insurance" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6c0 5.5 4.1 9 8.5 11 4.4-2 8.5-5.5 8.5-11V5ZM8 12l3 3 5-6"/></symbol><symbol id="ic-loans" viewBox="0 0 24 24"><path d="M2 9 12 3l10 6H2Zm4 3v6m6-6v6m6-6v6M3 21h18"/></symbol><symbol id="ic-agenda" viewBox="0 0 24 24"><path d="M6 4h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2-2v4m8-4v4M4 9h16M8 15l3 2 5-5"/></symbol><symbol id="ic-note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 8h8m-8 4h4"/></symbol><symbol id="ic-person" viewBox="0 0 24 24"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2c0-6 16-6 16 0v2"/></symbol><symbol id="ic-work" viewBox="0 0 24 24"><path d="M4 7h16a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1Zm5 0V4h6v3M3 12q9 4 18 0m-9 1v3"/></symbol><symbol id="ic-bag" viewBox="0 0 24 24"><path d="M5 8h14l2 13H3ZM8 10V7a4 4 0 1 1 8 0v3"/></symbol><symbol id="ic-question" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v11H10l-5 4v-4H3V6a2 2 0 0 1 2-2ZM9.5 9a2.5 2.5 0 1 1 4 2L12 12v.3M12 14.5h.01"/></symbol><symbol id="ic-chart" viewBox="0 0 24 24"><path d="M3 4v16h18M6 15l5-6 3 3 7-8m-6 0h6v6"/></symbol><symbol id="ic-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2"/></symbol></defs></svg>
   <div class="app">
     <header class="header">
       <nav class="cycle-nav" aria-label="결제월 이동">
@@ -449,7 +651,7 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       <div data-view="assets" id="asset-section" hidden>
         <p id="asset-locked" class="home-status"><a href="#gmail-home">연결 확인 중</a></p>
         <section id="summary" class="summary" aria-label="핵심 현황"></section><div id="pocket-detail" hidden></div>
-        <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
+        <div class="section-head"><h2><svg aria-hidden="true" class="glyph"><use href="#ic-assets"></use></svg>카드</h2><span>누르면 상세내역 표시</span></div>
         <section id="card-list" class="card-list"></section>
         <section id="review-section" class="home-section">
           <div class="section-head"><h2>확인할 일</h2><span id="review-caption"></span></div>
@@ -495,13 +697,10 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       </div>
       <div data-view="loans" id="loans" hidden>
       <details class="update-box" id="loan-section" open>
-        <summary><h2>대출</h2><span class="toggle"></span></summary>
+        <summary><h2><svg aria-hidden="true" class="glyph"><use href="#ic-loans"></use></svg>대출</h2><span class="toggle"></span></summary>
         <div class="update-body" id="loan-body">본인 전용 자료 연결 대기</div>
       </details>
-      <details class="update-box" id="savings-section" open>
-        <summary><span><h2>저축 · 주식</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body" id="stock-section"><p class="detail-title">본인 전용 자료 연결 대기</p></div>
-      </details>
+      <div id="stock-section"><p class="detail-title">본인 전용 자료 연결 대기</p></div>
       </div>
       <div data-view="agenda" id="agenda" hidden>
         <div id="reports"></div>
@@ -545,11 +744,11 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       </div>
     </main>
     <nav class="bottom-nav" aria-label="대시보드 메뉴">
-      <a href="#home" data-nav="home" aria-current="page">홈</a>
-      <a href="#asset-section" data-nav="assets">자산</a>
-      <a href="#insurance-section" data-nav="insurance">보험</a>
-      <a href="#loan-section" data-nav="loans">대출·저축</a>
-      <a href="#agenda" data-nav="agenda">보고·예약</a>
+      <a href="#home" data-nav="home" aria-current="page"><svg aria-hidden="true" class="glyph"><use href="#ic-home"></use></svg>홈</a>
+      <a href="#asset-section" data-nav="assets"><svg aria-hidden="true" class="glyph"><use href="#ic-assets"></use></svg>자산</a>
+      <a href="#insurance-section" data-nav="insurance"><svg aria-hidden="true" class="glyph"><use href="#ic-insurance"></use></svg>보험</a>
+      <a href="#loan-section" data-nav="loans"><svg aria-hidden="true" class="glyph"><use href="#ic-loans"></use></svg>대출·저축</a>
+      <a href="#agenda" data-nav="agenda"><svg aria-hidden="true" class="glyph"><use href="#ic-agenda"></use></svg>보고·예약</a>
     </nav>
     <dialog class="entry-editor" id="manual-editor" aria-labelledby="manual-title">
       <form autocomplete="off">
@@ -611,16 +810,13 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
     let editingEntry = null;
     let syncState = "connecting";
 
-    const ICONS = {
-      shinhan:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/94/26/68/9426681f-caa0-0f24-0271-15b57dea1e25/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/128x128bb.jpg",
-      naver:"https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/0b/e5/8b/0be58b7f-f75f-5b73-03a4-4768fd89c3cb/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-85-220.png/128x128bb.jpg",
-      samsung:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/42/17/ed/4217ed82-8dfe-4b51-b9d8-43dcc7734411/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/128x128bb.jpg",
-      kbank:"https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/54/60/58/546058b0-7611-05ca-791b-04bfff2b6597/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/128x128bb.jpg",
-      living:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/07/90/ce/0790cea0-274a-332b-7ec2-1d0595de00d6/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/128x128bb.jpg"
-    };
-
     function normalizeText(value,maxLength){ return String(value==null?"":value).trim().slice(0,maxLength||2000); }
     function won(value){ return Math.abs(Number(value)||0).toLocaleString("ko-KR")+"원"; }
+    function glyph(key){
+      const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),use=document.createElementNS(ns,"use");
+      svg.setAttribute("class","glyph");svg.setAttribute("aria-hidden","true");
+      use.setAttribute("href","#ic-"+key);svg.append(use);return svg;
+    }
     function make(tag,className,text){ var node=document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; }
     function isSmsRecord(key,item){
       return /^[a-f0-9]{64}$/.test(key)&&item.fingerprint===key;
@@ -1288,7 +1484,8 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       const toggle=make("button","balance-toggle"),plus=make("button","pocket-add","＋");
       const [amount,stamp]=accountLine(accounts?.allowance);
       toggle.append(make("span","summary-label","내 용돈 잔액  ›"),make("strong","summary-value",amount),
-        make("small","summary-note",stamp+(brief?" · 월 기준 "+money(brief.monthly):"")));
+        make("small","summary-note",stamp));
+      if(brief)toggle.append(make("small","summary-note","월 기준 "+money(brief.monthly)));
       toggle.setAttribute("aria-expanded",String(!detail.hidden));
       toggle.setAttribute("aria-controls",detail.id);
       toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute("aria-expanded",String(!detail.hidden))};
@@ -1327,13 +1524,17 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       const prev=make("details");prev.open=keep;prev.append(make("summary","","기존 중도금대출 내역"));loans.append(prev);
       point(prev,"현재 원금·금리","확정 자료 미확인",l.reference&&l.referenceRate?"참고 추정 "+money(l.reference)+" · 연 "+l.referenceRate+"%":"");
       point(prev,"이자",l.confirmedInterest?"납부 확인":"미확인",l.confirmedInterest?l.confirmedInterest+" 사용자 확인 · 추가 정산 예상":"");
-      saving.replaceChildren(make("h3","detail-title","본인 저축 · 이자 제외"));
+      const fundBox=make("section","portfolio"),equity=make("section","portfolio");
+      fundBox.id="savings-section";equity.id="equity-section";
+      saving.replaceChildren(fundBox,equity);
+      fundBox.append(make("h2","","저축"),make("small","","이자 제외"));fundBox.firstChild.prepend(glyph("assets"));
       for(const f of funds){
-        point(saving,f.title+" · "+(f.principal?"원금":"확인 잔액"),money(f.principal??f.balance),
+        point(fundBox,f.title+" · "+(f.principal?"원금":"확인 잔액"),money(f.principal??f.balance),
           [f.asOf?f.asOf+" 기준":null,f.round?f.round+"회차":null,"월 "+money(f.monthly),f.start?f.start+" 가입":null,f.rate?"연 "+f.rate+"%":null,f.end?f.end+" 만기":null].filter(Boolean).join(" · "));
       }
-      point(saving,"군인공제회","미확인");
-      saving.append(make("h3","detail-title","해외 주식·ETF · "+asOf+" 수량 기준"));
+      if(!funds.some(f=>f.title==="군인공제회"))point(fundBox,"군인공제회","미확인");
+      equity.append(make("h2","","주식"),make("small","","해외 주식·ETF · "+asOf+" 수량 기준"));
+      equity.firstChild.prepend(glyph("chart"));
       const fmt=at=>new Date(at+32400000).toISOString().slice(0,19).replace("T"," ");
       const current=Date.now(),fx=q?.prices?.["KRW=X"];
       const valid=v=>v&&v.price>0&&Number.isSafeInteger(v.at)&&v.at<=current+60000;
@@ -1344,11 +1545,12 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
         const known=valid(v);
         const paired=!s.candidate&&known&&valid(fx)&&fmt(v.at).slice(0,10)===fmt(fx.at).slice(0,10)&&!v.failed&&!fx.failed;
         if(paired){n++;total+=s.qty*v.price*fx.price}
-        point(saving,s.candidate?s.symbol+" · 보유 미확인":s.symbol+" · 약 "+s.qty+"주",known?"USD "+v.price:"미확인",
+        point(equity,s.candidate?s.symbol+" · 보유 미확인":s.symbol+" · 약 "+s.qty+"주",known?"USD "+v.price:"미확인",
           s.candidate?"후보 시세 · 합산 제외"+(known?" · "+info(v):" · 조회 실패"):known?info(v)+(paired?" · 약 "+money(Math.round(s.qty*v.price*fx.price)):" · 평가 제외"):"시세 조회 대기");
       }
-      point(saving,"USD 1",valid(fx)?fx.price+"원":"환율 미확인",valid(fx)?info(fx):"");
-      point(saving,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
+      point(equity,"USD 1",valid(fx)?fx.price+"원":"환율 미확인",valid(fx)?info(fx):"");
+      point(equity,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
+      equity.lastChild.classList.add("valuation");equity.insertBefore(equity.lastChild,equity.children[2]);
     }
     function acceptBrief(value){
       if(!financeAllowed())return;
@@ -1386,7 +1588,10 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
     function financeAllowed(){
       return !!ownerSession&&navigator.onLine&&ownerSession();
     }
+    const tabPosition=new Map();
+    let activeView="",navigationId=0;
     function lockFinance(waiting=false){
+      tabPosition.clear();navigationId++;
       stopManual(waiting);
       loadReference(null);
       document.querySelector("#asset-locked a").textContent=connectionPhase==="restoring"?"연결 확인 중":waiting?"자동 재연결 중 · 연결 상태 확인 ›":"본인 연결 후 자산 확인하기 ›";
@@ -1482,18 +1687,17 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       answer.append(make("span","","답변 필요"),make("strong","",count+"건"));
       answer.addEventListener("click",function(){location.hash="review-section";});
       host.append(
+        pocketPanel(),answer,
         total,
         mine,
-        summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
-        pocketPanel(),
-        answer
+        summaryCard("엄마 카드 · 현대 MM",hasMom?signedWon(mom):"—","","card-totals")
       );
     }
     function logoFor(card){
       var logo=make("span","logo "+(card.icon.indexOf("mm-")===0?card.icon:""));
       if(card.icon.indexOf("mm-")===0) logo.append(make("span","","MM"));
       else if(card.icon==="tossbank") logo.append(make("span","","토스"));
-      else { var image=document.createElement("img"); image.src=ICONS[card.icon]; image.alt=card.company; logo.append(image); }
+      else { logo.append(glyph(card.id==="living"?"bag":"assets")); }
       return logo;
     }
     function meterFor(card,spend){
@@ -1667,9 +1871,9 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
         if(card.id==="living") note=livingLedger(activeCycle).recorded?"예산 잔여 "+signedWon(livingLedger(activeCycle).balance)+detailsRef.field3:"생활비 미등록";
         var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
-        else if(card.performance) note=card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
+        else if(card.performance) note=(card.performance.label||"실적")+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         if(billingItems(card.id,activeCycle).some(foreignPending)) note="원화 미확정 · "+note;
-        if(card.installment) note=card.note+" · "+card.installment.paid+"/"+card.installment.total+"회";
+        if(card.installment) note=(card.note?card.note+" · ":"")+card.installment.paid+"/"+card.installment.total+"회";
         value.append(make("small","",note)); summary.append(logoFor(card),name,value,make("span","toggle"));
         var meter=meterFor(card,spend); if(meter) summary.append(meter);
         details.append(summary,detailsFor(card)); host.append(details);
@@ -1845,9 +2049,21 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       link.addEventListener("click",function(){viewedCycle=null;renderBillingView(latestReference());});
       host.append(link);
     }
-    function showDashboardView(){
+    if("scrollRestoration" in history)history.scrollRestoration="manual";
+    document.querySelector(".bottom-nav").addEventListener("click",event=>{
+      const link=event.target.closest("a[data-nav]");
+      if(!link||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
+      event.preventDefault();
+      if(location.hash!==link.hash)history.pushState(null,"",link.hash);
+      showDashboardView(true);
+    });
+    function showDashboardView(fromNav=false){
       var target=document.getElementById(location.hash.slice(1));
       var view=target?.closest("[data-view]")?.dataset.view||"home";
+      const ticket=++navigationId,own=financeAllowed();
+      if(own&&activeView&&view!==activeView)tabPosition.set(activeView,Math.max(0,scrollY));
+      const restore=own&&activeView!==view?tabPosition.get(view)||0:0;
+      activeView=view;
       document.querySelectorAll("[data-view]").forEach(panel=>{panel.hidden=panel.dataset.view!==view;});
       document.querySelectorAll("[data-nav]").forEach(function(link){
         if(link.dataset.nav===view) link.setAttribute("aria-current","page");
@@ -1857,8 +2073,9 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       var disclosure=target?.closest("details");
       if(disclosure) disclosure.open=true;
       requestAnimationFrame(function(){
-        if(target&&!target.matches("[data-view]")) target.scrollIntoView({behavior:"instant",block:"start"});
-        else window.scrollTo({top:0,behavior:"instant"});
+        if(ticket!==navigationId)return;
+        if(fromNav!==true&&target&&!target.matches("[data-view]"))target.scrollIntoView({behavior:"instant",block:"start"});
+        else window.scrollTo({top:financeAllowed()?restore:0,behavior:"instant"});
       });
     }
     function renderReference(event){
@@ -2040,8 +2257,13 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       function premium(id){
         var expense=FIXED_EXPENSES.find(row=>row.id===id);
         var payment=fixedPayment(expense,month,activeCycle,items,used,scheduled);
-        var status=payment.deleted?{tone:"",text:"결제 기록 삭제됨"}:payment.checked?{tone:"paid",text:payment.date+" 결제 완료"}:
-          activeCycle<BILLING_CYCLE?{tone:"",text:"결제 기록 없음"}:{tone:"pending",text:payment.date+" 결제 예정"};
+        const today=SEOUL_DATE.format(new Date());
+        const lastDay=Number(expense.day.split("~").pop());
+        const deadline=month+"-"+String(lastDay).padStart(2,"0");
+        const validDay=Number.isInteger(lastDay)&&lastDay>=1&&lastDay<=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
+        const pendingText=!validDay?"결제일 미확인":deadline<today?"예정일 경과 · 결제 미확인":"결제 예정";
+        var status=payment.deleted?{tone:"",text:"결제 기록 삭제됨"}:payment.checked?{tone:"paid",text:payment.date+" 카드 결제 확인"}:
+          activeCycle<BILLING_CYCLE?{tone:"",text:"결제 기록 없음"}:{tone:"pending",text:payment.date+" "+pendingText};
         return {item:payment.item,expense:expense,amount:payment.amount,status:status,checked:payment.checked};
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
@@ -2053,7 +2275,7 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
         const policies=brief.policies[role]||[];
         const monthly=policies.filter(p=>p.monthly>0);
         const sum=monthly.reduce((s,p)=>s+p.monthly,0);
-        const top=make("div");top.append(make("strong","",title),make("small","",role===2?"미가입":role===3?"관리 대기":sum?"월 "+money(sum):"월액 미확인"));
+        const top=make("div");top.append(glyph("person"));top.append(make("strong","",title),make("small","",role===2?"미가입":role===3?"관리 대기":sum?"월 "+money(sum):"월액 미확인"));
         overview.append(top);
         group.append(make("h3","",title+(role===2?" · 미가입":role===3?" · 관리 대기":sum?" · 월 "+money(sum):"")));
         if(role===1){
@@ -2069,19 +2291,25 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
           d.append(head);
           const amount=p?.total??h?.total;
           const round=p?.round??h?.round;
-          d.append(make("p","",[
+          d.append(make("p",amount!=null||h?.termPaid!=null?"paid-total":"",[
             amount!=null?"누적 "+money(amount):h?.termPaid!=null?"해당 기간 납입 "+money(h.termPaid):"누적 미확인",
             round!=null?round+"회차":null,p?.total!=null||p?.round!=null?p.date:h?.date
           ].filter(Boolean).join(" · ")));
-          if(role===0&&i===0&&SHINHAN_LIFE_PREMIUM&&month<=detailsRef.field4?.slice(0,7))d.append(make("p","","자동이체 기준 "+money(SHINHAN_LIFE_PREMIUM)+" · 실제 출금 미확인"));
-          if(match)d.append(make("p","",money(match.amount)+" · "+match.status.text));
-          else if(!role)d.append(make("p","",p?.paid!=null?"이번 회차 "+money(p.paid):"이번 회차 미확인"));
+          if(role===0&&i===0&&SHINHAN_LIFE_PREMIUM&&month<=detailsRef.field4?.slice(0,7))d.append(make("p","","은행 자동이체 기준 "+money(SHINHAN_LIFE_PREMIUM)+" · 계좌 출금 미확인"));
+          if(match)d.append(make("p","cycle-state","이번 회차 "+money(match.amount)+" · "+match.status.text));
+          else if(!role){
+            const inMonth=p?.paid!=null&&p.date?.slice(0,7)===month;
+            if(p?.paid!=null)d.append(make("p","cycle-paid","보험 자료"+(p.date?" "+p.date+" 기준":"")+" · "+(inMonth?"이번 회차 ":"")+"납입 "+money(p.paid)));
+            if(!inMonth)d.append(make("p","cycle-unknown","선택 회차 납입 미확인"));
+          }
           if(match===driver&&month>=detailsRef.field15){
             const progress=driverPremiumProgress(driver.expense,month);
             d.append(make("p","","납입 진행 "+progress.paid+" / "+progress.total+"회 · 카드 기록 기준"));
           }
-          d.append(make("p","",[c.start||"가입일 미확인","만기 "+(c.end||"미확인"),c.term,c.renew?"갱신 "+c.renew:null].filter(Boolean).join(" · ")));
-          d.append(make("p","","보장 "+(c.coverage||"미확인")));
+          const details=[c.start&&"가입 "+c.start,c.end&&"만기 "+c.end,c.term,c.renew&&"갱신 "+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
+          const missing=[!c.start&&"가입일",!c.end&&"만기",!c.coverage&&"보장"].filter(Boolean);
+          if(details.length)d.append(make("p","",details.join(" · ")));
+          if(missing.length)d.append(make("p","policy-missing","미확인 · "+missing.join(", ")));
           group.append(d);
         });
       }
@@ -3102,33 +3330,53 @@ function setupAgenda(){
     const eligible=current&&["observed","partial"].includes(source)&&d.status?.actions==="reviewed";
     const actions=d?.actions??[],known=Array.isArray(actions)&&actions.length===d?.summary?.actionCount&&new Set(actions.map(x=>x?.id)).size===actions.length&&actions.every(x=>typeof x?.id==="string"&&/^(brief|calendar|note|mail)-20\d{6}-[0-9a-f]{16}$/.test(x.id)&&x.state==="open"&&dailyKinds.has(x.kind));
     const state=new Map([["confirmed","보고 확인"],["quiet","정상 무보고"],["prepared","작성됨"]]).get(d?.status?.report);
-    section.append(el("h2","답변이 필요한 질문"));
-    const questions=[];
-    const append=(q,tag)=>{
-      if(typeof q!=="string"||q.length>150||!q.endsWith("?")||questions.includes(q))return;
-      questions.push(q);
+    section.append(el("h2","답변이 필요한 질문"));section.firstChild.prepend(glyph("question"));
+    const kinds={personal:"개인 업무",work:"군 업무",other:"구매 및 판매"};
+    const shown=new Set();
+    function ask(id,q,hint){
+      if(shown.has(id)||typeof q!=="string"||q.length>150||!q.endsWith("?"))return false;
+      shown.add(id);
       const item=el("div",null,"report-request");
-      item.append(el("strong",questions.length+". "+q),el("small",tag));
+      item.append(el("b",String(shown.size)),el("strong",q));
+      if(hint)item.append(el("small",hint));
       section.append(item);
-    };
-    let unknown=0;
-    if(eligible&&known&&state)for(const action of actions){
-      if(action.state!=="open")continue;
-      if(action.question)append(action.question,"일일보고 · "+(dailyKinds.get(action.kind)||"확인"));
-      else unknown++;
+      return true;
     }
-    if(brief)for(const row of brief.questions||[])append(row.question,"자산 · 기준 확인");
-    if(noteCurrent(parse(data.sources?.notes?.checkedAt),now))for(const r of data.notes||[]){
-      if(r.clarify===true&&r.named===true)append(r.short,"메모 · "+(r.locator||"내용 확인"));
+    let dailyCount=0,assetCount=0,memoCount=0;
+    const dailyReady=eligible&&known&&state;
+    if(dailyReady)for(const a of actions){
+      const detail={approval:"승인 여부를 알려주시면 진행 범위를 정할 수 있습니다.",decision:"어느 방법으로 진행할지 선택해 주세요.",information:"확인된 내용만 알려주세요. 다음 보고에 반영할 기준입니다."};
+      if(ask(a.id,a.question,"일일보고 · "+detail[a.kind]))dailyCount++;
     }
-    if(!eligible||!known||!state)section.append(el("p","오늘 일일보고의 미답 여부는 아직 확인되지 않았습니다.","subtle"));
-    else section.append(el("p",stamp(asOf)+" 보고 기준 · "+(unknown?unknown+"건의 질문 내용 확인 대기":actions.length?"미답 "+actions.length+"건":"미답 없음")+(source==="partial"?" · 일부 확인":""),"subtle"));
-    if(questions.length)section.append(el("p","담당 채팅에 답변하면 다음 인계에서 제외됩니다. 실제 완료는 별도로 확인합니다.","subtle"));
+    const assetQuestions=Array.isArray(brief?.questions)?brief.questions:null;
+    for(const r of assetQuestions||[]){
+      const hint=r.key==="saving"?"저축 · 월 납입 계획과 확인된 잔액을 구분하는 데 필요합니다.":"주식 · 맞으면 해당 티커를, 다르면 실제 티커를 알려주세요. 확인 전에는 평가액에서 제외합니다.";
+      if(ask("asset:"+r.key,r.question,r.key?.startsWith("stock-")||r.key==="saving"?hint:"본인 확인 후에만 반영합니다."))assetCount++;
+    }
+    const meta=data.sources?.notes;
+    const noteReady=noteCurrent(parse(meta?.checkedAt),now)&&["observed","partial"].includes(meta?.state);
+    const notes=Array.isArray(data.notes)?data.notes:[];
+    const pending=notes.filter(r=>r?.clarify===true);
+    if(noteReady)for(const r of pending){
+      if(!r.named||!Object.hasOwn(kinds,r.origin)||typeof r.short!=="string")continue;
+      const group=kinds[r.origin],loc=/^[가-힣0-9 ]{2,24}$/.test(r.locator||"")?r.locator:"";
+      const prefix=loc&&r.short.includes(loc)?(r.short.includes(group)?"":group+" · "):((loc&&!loc.includes(group)?group+" · ":"")+(loc||group)+" · ");
+      const hint=loc?"":"대상과 메모 위치도 함께 알려주세요.";
+      if(ask("note:"+r.id,prefix+r.short,hint))memoCount++;
+    }
+    const counts=[];
+    counts.push(dailyReady?"일일보고 "+stamp(asOf)+" 기준 · "+(actions.length?"미답 "+actions.length+"건":"미답 없음")+(actions.length>dailyCount?" (내용 확인 대기 "+(actions.length-dailyCount)+"건)":"")+(source==="partial"?" · 일부 확인":""):"오늘 일일보고의 미답 여부는 아직 확인되지 않았습니다.");
+    counts.push(assetQuestions?"자산 확인 "+assetCount+"건"+(assetCount!==assetQuestions.length?" · 일부 미확인":""):"자산 질문 확인 대기");
+    const complete=noteReady&&meta.state==="observed"&&notes.length===data.counts?.notes&&memoCount===pending.length&&notes.every(r=>r?.named&&r.short&&Object.hasOwn(kinds,r.origin));
+    counts.push(!noteReady?"메모 확인 대기":!complete?"메모 질문 "+memoCount+"건 표시 · 일부 미확인":notes.length?"메모 질문 "+memoCount+"건 · 미완료 할 일 "+(notes.length-pending.length)+"건":"메모에 미완료 할 일과 확인 질문이 없습니다.");
+    const info=el("div",null,"question-sources");
+    counts.forEach(text=>info.append(el("div",text)));section.append(info);
+    if(shown.size)section.append(el("p","통합상황실에 번호와 답을 알려주세요. 메모는 대상과 행동이 확인돼야 할 일로 분류합니다. 답변 접수와 완료는 별개입니다.","subtle"));
     const monday=today-((new Date(today+32400000).getUTCDay()+6)%7)*DAY;
     if(reportDay<today)reportDay=today;
     if(reportWeek!==monday){reportWeek=monday;reportDay=today}
     const week=el("section",null,"block report-week"),strip=el("div",null,"week-strip");
-    week.id="report-week";host.append(week);week.append(el("h2","이번 주 예약"),strip);
+    week.id="report-week";host.append(week);week.append(el("h2","이번 주 예약"),strip);week.firstChild.prepend(glyph("clock"));
     const list=[],seen=new Set(),ids=new Set();
     const jobs=Array.isArray(data.jobs)?data.jobs:[];
     let uncertain=data.sources?.jobs?.state!=="observed"||!Number.isFinite(parse(data.sources?.jobs?.checkedAt))||now-parse(data.sources?.jobs?.checkedAt)>480000;
@@ -3225,12 +3473,13 @@ function setupAgenda(){
       return
     }
     if(events.issue||events.missing||events.invalid)hero.append(el("p","일정 갱신 확인 필요"));
-    const todays=on(today);
+    const todays=on(today),upcoming=todays.find(r=>!r.dayOnly&&r.at>now);
     for(const e of todays){
       const active=!e.dayOnly&&e.at<=now&&e.until>now;
       const box=node(e,"slot"+(active?" active":e.until<=now?" elapsed":""));
       const text=el("strong",e.title);
       if(active)text.append(el("em","진행 중"));
+      else if(e===upcoming)text.append(el("em","다음"));
       box.append(el("time",e.title==="시간 미정"?"미정":e.dayOnly?"종일":e.at<today?"계속":clock(e.at).slice(0,5)),text);hero.append(box)
     }
     if(!todays.length&&!events.issue&&!events.missing&&!events.invalid)hero.append(el("p","오늘 예정된 일정이 없습니다."));
@@ -3238,29 +3487,43 @@ function setupAgenda(){
     const button=el("button",offset?"이번 달로":"다음 달로");
     button.type="button";button.onclick=()=>{offset=1-offset;paint();byId("month-heading")?.focus({preventScroll:true})};
     const h=el("h2",local(first).slice(0,4)+"년 "+Number(local(first).slice(5,7))+"월");h.id="month-heading";h.tabIndex=-1;
-    head.append(h,button);cal.append(head,grid);
+    h.prepend(glyph("agenda"));head.append(h,button);cal.append(head,grid);
+    const overflow=el("div",null,"month-overflow");
     for(const day of days)grid.append(el("b",day));
     for(let i=0;i<weekday(first);i++)grid.append(el("div"));
     for(let day=first;day<next;day+=DAY){
       const cell=el("div",null,day===today?"current-date":"");
       cell.append(el("time",String(Number(local(day).slice(8,10)))));
-      for(const e of on(day)){const link=node(e,"date-item");link.textContent=e.title;cell.append(link)}
+      const entries=on(day);
+      for(const e of entries){
+        const title=e.title.trim(),long=Array.from(title).length>7;
+        const link=node(e,"date-item"+(/생일|생신|기념일/.test(title)?" special":/종료|만기|마감/.test(title)?" deadline":""));
+        link.textContent=long?Array.from(title).slice(0,6).join("")+"…":title;
+        if(long)link.setAttribute("aria-label",title);
+        cell.append(link);
+        if(day!==today&&(long||entries.length>2||!e.dayOnly)){
+          const row=node(e,"month-row");
+          row.append(el("time",Number(local(day).slice(8,10))+"일"),el("span",e.dayOnly?"종일":e.at<day?"계속":clock(e.at).slice(0,5)),el("strong",title));
+          overflow.append(row)
+        }
+      }
       grid.append(cell)
     }
+    if(overflow.childElementCount)cal.append(overflow);
     if(rolling)cal.append(el("p",dateTag(liveDay)+" – "+dateTag(liveDay+29*DAY)+" 일정 · "+stamp(live)+" 조회","subtle"));
     cal.append(el("p",bounds?"월 전체·상세명 "+stamp(at)+" 기준"+(month.partial||now-at>480000?" · 일부 갱신 대기":""):"월 전체 미확인 · 조회된 일정만 표시","subtle"));
     const memo=el("section",null,"block memo-panel");memo.id="home-notes";
-    const bar=el("div",null,"month-head");bar.append(el("h2","메모"),el("small",Number.isFinite(notes.atSource)?"("+local(notes.atSource).slice(5,16).replace(/[-T]/g,".")+" 기준)":"점검 시각 미확인"));memo.append(bar);
+    const bar=el("div",null,"month-head");bar.append(el("h2","메모"),el("small",Number.isFinite(notes.atSource)?"("+local(notes.atSource).slice(5,16).replace(/[-T]/g,".")+" 기준)":"점검 시각 미확인"));bar.firstChild.prepend(glyph("note"));memo.append(bar);
     if(notes.issue||notes.invalid||notes.missing)memo.append(el("p",notes.issue||"메모 조회 확인 필요"));
     for(const [id,name] of [["personal","개인 업무"],["work","군 업무"],["other","구매 및 판매"]]){
       const group=el("div",null,"memo-lines");group.id="notes-"+id;
       const modified=parse(data.noteTimes?.[id]);
       const sub=el("div",null,"month-head");
-      sub.append(el("h3",name));
+      sub.append(el("h3",name));sub.firstChild.prepend(glyph(({personal:"person",work:"work",other:"bag"})[id]));
       if(Number.isFinite(modified)&&modified<=notes.atSource)sub.append(el("small",local(modified).slice(5,16).replace(/[-T]/g,".")+" 수정"));
       group.append(sub);
       const items=notes.rows.filter(r=>r.category===id);
-      for(const e of items){const row=el("div",e.title);if(Number.isFinite(e.at))row.append(el("small",dateTag(e.at)));group.append(row)}
+      for(const e of items){const row=el("div",e.title,e.clarify?"needs-check":"task-line");if(e.clarify)row.append(el("small","확인 필요"));if(Number.isFinite(e.at))row.append(el("small",dateTag(e.at)));group.append(row)}
       if(!items.length)group.append(el("p",notes.issue||notes.invalid||notes.missing?"확인 대기":"미완료 항목 없음"));
       memo.append(group)
     }
@@ -3348,7 +3611,7 @@ function setupAgenda(){
           if(row.delivery==="unknown")hints.push("전달 미확인");
         }
         const origin=new Map([["work","업무"],["personal","개인"],["other","구매·판매"]]).get(row.origin)||"메모";
-        rows.push({category:["work","personal","other"].includes(row.origin)?row.origin:null,dayOnly,until,title:name==="jobs"?jobNames[row.id]:name==="notes"&&row.named&&typeof row.short==="string"&&row.short.length<=80?row.short:row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
+        rows.push({clarify:row.clarify===true,category:["work","personal","other"].includes(row.origin)?row.origin:null,dayOnly,until,title:name==="jobs"?jobNames[row.id]:name==="notes"&&row.named&&typeof row.short==="string"&&row.short.length<=80?row.short:row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
       }
       if(name!=="notes")rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
       parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
