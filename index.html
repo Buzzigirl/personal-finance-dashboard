@@ -2295,6 +2295,11 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
             amount!=null?"누적 "+money(amount):h?.termPaid!=null?"해당 기간 납입 "+money(h.termPaid):"누적 미확인",
             round!=null?round+"회차":null,p?.total!=null||p?.round!=null?p.date:h?.date
           ].filter(Boolean).join(" · ")));
+          const reported=p?.paidUpReportedMonth;
+          if(role===0&&typeof reported==="string"&&/^20\d{2}-(0[1-9]|1[0-2])$/.test(reported)&&reported<=p.date?.slice(0,7)&&reported<=SEOUL_DATE.format(new Date()).slice(0,7)){
+            d.append(make("p","cycle-paid reported-status","완납 · "+reported.replace("-",".")+" 사용자 확인"));
+            d.append(make("p","policy-missing","납입증명서·실제 완납일 미확인"));
+          }
           if(role===0&&i===0&&SHINHAN_LIFE_PREMIUM&&month<=detailsRef.field4?.slice(0,7))d.append(make("p","","은행 자동이체 기준 "+money(SHINHAN_LIFE_PREMIUM)+" · 계좌 출금 미확인"));
           if(match)d.append(make("p","cycle-state","이번 회차 "+money(match.amount)+" · "+match.status.text));
           else if(!role){
