@@ -618,9 +618,26 @@
         map.get(key).push(entry);
       }
       var approvals=new Map(), cancellations=new Map();
+      // Removed approvals can make an unreferenced reversal ambiguous, never match it.
+      var removedKeys=new Set(), removedIds=new Set(), liveIds=new Set(), ambiguous=new Set();
+      for(var [id,row] of Object.entries(input)){
+        if(!row.dashboardDeleted&&!hidden.has(replayToken(id,row))){
+          if(row.status==="approved"&&row.approvalId)liveIds.add(JSON.stringify([row.cardId,row.approvalId]));
+          continue;
+        }
+        delete visible[id];
+        if(row.status!=="approved")continue;
+        removedKeys.add(id);
+        if(row.approvalId)removedIds.add(JSON.stringify([row.cardId,row.approvalId]));
+        var k=matchKey(row);
+        if(!k)continue;
+        ambiguous.add(k);
+        if(["naver","hyundai_mine","hyundai_mom"].includes(row.cardId))
+          ambiguous.add(matchKey(row,"hyundai_unattributed"));
+      }
       for(var entry of Object.entries(input)){
         var item=entry[1], replay=replayToken(entry[0],item);
-        if(hidden.has(replay)&&!item.dashboardDeleted){delete visible[entry[0]];continue;}
+        if(item.dashboardDeleted||hidden.has(replay))continue;
         if(acknowledged.has(replay)&&item.status==="cancelled")item=Object.assign({},item,{cancellationReviewed:true});
         if(item.cancellationReviewed)entry=[entry[0],item];
         if(item.recordType!=="transaction") continue;
@@ -630,6 +647,17 @@
           seen.add(eventId);
         }
         var cancelled=item.status==="cancelled";
+        if(cancelled&&(item.originalKey||item.originalApprovalId)){
+          var scope=item.cancellationScope==="hyundai"?["naver","hyundai_mine","hyundai_mom"]:[item.cardId];
+          var removedKey=removedKeys.has(item.originalKey);
+          var removedId=!!item.originalApprovalId&&scope.some(card=>removedIds.has(JSON.stringify([card,item.originalApprovalId])));
+          if(removedKey||removedId){
+            delete visible[entry[0]];
+            var conflict=item.originalKey&&item.originalApprovalId&&removedKey!==removedId;
+            if(!item.excludedFromDashboard&&(conflict||(!item.originalKey&&scope.some(card=>liveIds.has(JSON.stringify([card,item.originalApprovalId]))))))hold(entry);
+            continue;
+          }
+        }
         if(cancelled&&(item.partialCancellation||item.cancellationType==="partial"||/부분\s*취소/.test(item.detail||""))){
           delete visible[entry[0]];
           if(!item.excludedFromDashboard) hold(entry);
@@ -652,8 +680,11 @@
         for(var cancel of group){
           var c=cancel[1];
           if(c.excludedFromDashboard) continue;
-          var refs=original.filter(([id,x])=>c.originalKey?id===c.originalKey:
-            c.originalApprovalId?x.approvalId===c.originalApprovalId:group.length===1);
+          if(!c.originalKey&&!c.originalApprovalId&&ambiguous.has(key)){
+            hold(cancel);continue;
+          }
+          var refs=original.filter(([id,x])=>c.originalKey||c.originalApprovalId?
+            (!c.originalKey||id===c.originalKey)&&(!c.originalApprovalId||x.approvalId===c.originalApprovalId):group.length===1);
           if(refs.length===1){
             var [id,x]=refs[0];
             if(x.excludedFromDashboard) continue;
@@ -799,7 +830,8 @@
     function editableLedgerRow(key,kind,item){
       var saved=records.transactions[key];
       var base=Object.assign({recordType:"transaction",status:"approved",questionRequired:false,resolved:true,ledgerKind:kind},item);
-      return Object.assign(base,saved?.ledgerKind===kind?saved:{},{key:key});
+      var compatible=saved?.ledgerKind===kind||(kind==="living"&&saved?.cardId==="living"&&!saved.ledgerKind);
+      return Object.assign(base,compatible?saved:{},{key:key});
     }
     function fixedPayment(row,month,cycle,items,used,scheduled){
       var days=row.day.split("~").map(Number);
@@ -825,8 +857,25 @@
       }
       return {checked:false,date:month.slice(5)+"."+row.day,amount:row.variableAmount?null:row.amount};
     }
-    function livingHidden(key){
-      try{return typeof localStorage!=="undefined"&&localStorage.getItem("finance.hidden."+key)==="1";}catch{return false;}
+    function livingVersion(row){
+      // A local display preference must not follow an index to a different purchase.
+      var text=JSON.stringify([row.date,row.merchant,row.amount,row.category]);
+      var n=2166136261;
+      for(var i=0;i<text.length;i++)n=Math.imul(n^text.charCodeAt(i),16777619);
+      return "v2-"+(n>>>0).toString(36);
+    }
+    // Only the original static list supported the legacy index-only flag.
+    const legacyLivingVersions=["v2-qobhjb","v2-5nn507","v2-1e5liye","v2-1wv48r9","v2-huyo63","v2-rg91ul","v2-qgps8j","v2-azcdza","v2-1hjooer","v2-1mgtmzx","v2-2fgkfh","v2-w5yr6t","v2-1a3d5js","v2-oq33bj","v2-1tq0qmh","v2-1ii621r","v2-1fdgpab","v2-1xvst6n","v2-1m9rgef","v2-r6z2b8","v2-1wyraz4","v2-1cmxoc2","v2-14jwot1","v2-11xqqwu","v2-17eioqt","v2-yuvh47","v2-1ir68re"];
+    function livingHidden(row){
+      if(Object.hasOwn(records.transactions||{},row.key))return false;
+      try{
+        var flag=localStorage.getItem("finance.hidden."+row.key);
+        if(!flag)return false;
+        var value=livingVersion(row);
+        if(flag!=="1")return flag===value;
+        var index=Number(row.key.split("-").at(-1));
+        return row.billingCycle===BILLING_CYCLE&&legacyLivingVersions[index]===value;
+      }catch{return false;}
     }
     function livingLedger(cycle){
       var ledger=LIVING_EXPENSE.cycles[cycle];
@@ -836,7 +885,7 @@
           cardId:"living",billingCycle:cycle,date:item.date,merchant:item.memo,amount:item.amount
         });
         return Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
-      }).filter(item=>!livingHidden(item.key)&&!item.dashboardDeleted&&billedAmount(item)>0);
+      }).filter(item=>!livingHidden(item)&&!item.dashboardDeleted&&billedAmount(item)>0);
       var itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
       return {recorded:!!ledger,opening,entries,itemized,used:ledger?used:null,balance:ledger?LIVING_EXPENSE.budget-used+balanceOffset:null};
@@ -1808,9 +1857,9 @@
       error.textContent="";
       try{
         if(local){
-          if(records.transactions[item.key]||livingHidden(item.key))throw Error();
-          localStorage.setItem("finance.hidden."+item.key,"1");
-          if(!livingHidden(item.key))throw Error();
+          if(records.transactions[item.key]||livingHidden(item))throw Error();
+          localStorage.setItem("finance.hidden."+item.key,livingVersion(item));
+          if(!livingHidden(item))throw Error();
           renderAll();
         }else await commitRow(item.key,original,current=>deletedRow(item,current));
         if(editingEntry===item)dialog.close();
