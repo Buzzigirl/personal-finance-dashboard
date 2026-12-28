@@ -387,6 +387,10 @@
 .header #sync-info{z-index:2}
 .app:has(#asset-section:not([hidden])) .brand{visibility:visible}
 @media(max-width:779px){.app:has(#asset-section:not([hidden])) .header{grid-template-rows:auto auto}}
+.manual-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;background:transparent;color:var(--text);border:0;border-bottom:1px solid var(--line);text-align:left;font-size:.82rem}
+.manual-row span{overflow-wrap:anywhere}.manual-row strong{white-space:nowrap;color:var(--green)}
+#manual-editor select{width:100%;background:var(--bg);min-height:40px}
+#manual-editor button{min-height:44px}#manual-editor output{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -394,7 +398,7 @@
     <header class="header">
       <nav class="cycle-nav" aria-label="결제월 이동">
         <button id="previous-cycle" type="button" aria-label="이전 결제월 보기" disabled>‹</button>
-        <h1 aria-live="polite">12월 10일 명세서</h1>
+        <h1 aria-live="polite">명세서</h1>
         <button id="next-cycle" type="button" aria-label="다음 결제월 보기">›</button>
       </nav>
       <strong class="brand" id="view-title">오늘의 일정</strong>
@@ -407,7 +411,7 @@
         <div id="agenda-brief"></div>
       </div>
       <div data-view="assets" id="asset-section" hidden>
-        <p id="asset-locked" class="home-status"><a href="#gmail-home">본인 연결 후 자산 확인하기 ›</a></p>
+        <p id="asset-locked" class="home-status"><a href="#gmail-home">연결 확인 중</a></p>
         <section id="summary" class="summary" aria-label="핵심 현황"></section><div id="pocket-detail" hidden></div>
         <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
         <section id="card-list" class="card-list"></section>
@@ -512,6 +516,17 @@
       <a href="#loan-section" data-nav="loans">대출·저축</a>
       <a href="#agenda" data-nav="agenda">보고·예약</a>
     </nav>
+    <dialog class="entry-editor" id="manual-editor" aria-labelledby="manual-title">
+      <form autocomplete="off">
+        <h2 id="manual-title">용돈 수기 추가</h2>
+        <label>날짜<input type="date" name="day" required></label>
+        <label>구분<select name="kind"><option value="expense">지출</option><option value="deposit">입금</option></select></label>
+        <label>금액 (원)<input type="number" name="amount" min="1" max="999999999" step="1" inputmode="numeric" required></label>
+        <label>메모<input name="memo" maxlength="80"></label>
+        <output aria-live="polite"></output>
+        <div class="editor-actions"><button name="removeRow" type="button">삭제</button><button name="dismiss" type="button">닫기</button><button name="save" type="submit">저장</button></div>
+      </form>
+    </dialog>
     <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
       <form id="entry-edit-form" autocomplete="off">
         <h2 id="entry-editor-title">내역 편집</h2>
@@ -541,53 +556,19 @@
       appId: "1:295250234879:web:044ed4cc884ea1df1d2bca"
     };
     const DB_PATH = "finance_dashboard_2026";
-    const BILLING_CYCLE = "2026-12-10";
-    const TOSS_DEFAULT_CYCLE = "2027-01-10";
+    // Only a server-authorized reference can populate legacy statement data.
+    let BILLING_CYCLE,TOSS_DEFAULT_CYCLE,SHINHAN_PERFORMANCE_TARGET,SHINHAN_LIFE_PREMIUM,CARD_STATEMENT_CREDITS,BASE_MONTH,WELFARE_POINTS,LIVING_EXPENSE,MM_STATEMENT_SPEND_NOT_ITEMIZED,NAVER_CONFIRMED_BENEFIT_SPEND,CARDS,RECENT_CARD_NAMES,DEFAULT_TRANSACTIONS,FIXED_EXPENSES,NAVER_RECORDED_EXPENSES,NAVER_RECORDED_TOTAL,SMS_REVIEW_START,legacyLivingVersions,detailsRef;
+    function loadReference(data){
+      if(data&&(!data.detailsRef||!Array.isArray(data.CARDS)||!data.CARDS.length||!data.DEFAULT_TRANSACTIONS||!data.LIVING_EXPENSE||!Array.isArray(data.FIXED_EXPENSES)))throw Error();
+      ({BILLING_CYCLE,TOSS_DEFAULT_CYCLE,SHINHAN_PERFORMANCE_TARGET,SHINHAN_LIFE_PREMIUM,CARD_STATEMENT_CREDITS,BASE_MONTH,WELFARE_POINTS,LIVING_EXPENSE,MM_STATEMENT_SPEND_NOT_ITEMIZED,NAVER_CONFIRMED_BENEFIT_SPEND,CARDS,RECENT_CARD_NAMES,DEFAULT_TRANSACTIONS,FIXED_EXPENSES,NAVER_RECORDED_EXPENSES,NAVER_RECORDED_TOTAL,SMS_REVIEW_START,legacyLivingVersions,detailsRef}=data||{});
+      activeCycle=BILLING_CYCLE;
+    }
     const BILLING_VIEW_SWITCH_DAY = 10;
-    const SHINHAN_PERFORMANCE_TARGET = 500000;
-    const SHINHAN_LIFE_PREMIUM = 215900;
-    const CARD_STATEMENT_CREDITS = {[BILLING_CYCLE]:{hyundai_mom:1870}};
-    const BASE_MONTH = "2026-11";
     const SEOUL_DATE = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"});
     const SEOUL_TIME = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
     const SEOUL_WEEKDAY = new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",weekday:"short"});
-    const WELFARE_POINTS = {2026:{granted:395060,used:395060},2027:{expected:"1분기"}};
-    const LIVING_EXPENSE = {budget:800000,cycles:{[BILLING_CYCLE]:{
-      balanceOffset:21150, entries:[
-        {date:"11.12",memo:"테슬라 전기충전",amount:14057,category:"교통·차량"},
-        {date:"11.13",memo:"철도(구포-오송)",amount:30500,category:"교통·차량"},
-        {date:"11.13",memo:"철도(오송-구포)",amount:44900,category:"교통·차량"},
-        {date:"11.13",memo:"크리스마스 씰",amount:8000,category:"기부·경조사"},
-        {date:"11.14",memo:"롯데아울렛 식사",amount:34000,category:"식비"},
-        {date:"11.15",memo:"어린이 내복·장난감",amount:27900,category:"육아"},
-        {date:"11.15",memo:"생활 소모품",amount:14000,category:"생활용품"},
-        {date:"11.15",memo:"커피",amount:20200,category:"식비"},
-        {date:"11.17",memo:"토스페이",amount:1100,category:"기타"},
-        {date:"11.17",memo:"딸기·블루베리",amount:20000,category:"식비"},
-        {date:"11.17",memo:"테슬라 전기충전",amount:11945,category:"교통·차량"},
-        {date:"11.17",memo:"택시",amount:20000,category:"교통·차량"},
-        {date:"11.19",memo:"모닝 주유",amount:50000,category:"교통·차량"},
-        {date:"11.19",memo:"어린이 잠옷",amount:19000,category:"육아"},
-        {date:"11.20",memo:"돈까스",amount:39500,category:"식비"},
-        {date:"11.21",memo:"모닝 주유",amount:50000,category:"교통·차량"},
-        {date:"11.22",memo:"어린이 로션",amount:20520,category:"육아"},
-        {date:"11.23",memo:"기저귀",amount:65960,category:"육아"},
-        {date:"11.23",memo:"휴대폰 요금 A",amount:27750,category:"통신"},
-        {date:"11.24",memo:"혼합 구매",amount:21140,category:"기타"},
-        {date:"11.25",memo:"휴대폰 요금 B",amount:14800,category:"통신"},
-        {date:"11.26",memo:"테슬라 전기충전",amount:9325,category:"교통·차량"},
-        {date:"11.28",memo:"축의금",amount:100000,category:"기부·경조사"},
-        {date:"11.28",memo:"어린이 지퍼백",amount:30000,category:"육아"},
-        {date:"11.29",memo:"핫팩",amount:3000,category:"생활용품"},
-        {date:"11.30",memo:"KTX(구포-오송)",amount:37600,category:"교통·차량"},
-        {date:"11.30",memo:"KTX(오송-구포)",amount:30400,category:"교통·차량"}
-      ]
-    }}};
-    // Previously supplied November MM statement rows absent from the stored itemized ledger.
-    const MM_STATEMENT_SPEND_NOT_ITEMIZED = {"2026-11":421400};
-    let activeCycle = BILLING_CYCLE;
+    let activeCycle=null;
     let viewedCycle = null;
-    const NAVER_CONFIRMED_BENEFIT_SPEND = {"2026-11":297871};
     let records = { transactions:{}, updates:{}, messages:{}, statementChecks:{} };
     let selectedItem = null;
     let firebaseReady = false;
@@ -602,77 +583,10 @@
       kbank:"https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/54/60/58/546058b0-7611-05ca-791b-04bfff2b6597/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/128x128bb.jpg",
       living:"https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/07/90/ce/0790cea0-274a-332b-7ec2-1d0595de00d6/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/128x128bb.jpg"
     };
-    const CARDS = [
-      {id:"naver",company:"현대카드",name:"네이버카드 Edition 1",icon:"naver",performance:{target:300000}},
-      {id:"hyundai_mom",company:"현대카드",name:"MM · 엄마 카드",amount:1330416,statementConfirmed:true,icon:"mm-mom",note:"전액 정산"},
-      {id:"samsung",company:"삼성카드",name:"테슬라 할부 카드",amount:764987,icon:"samsung",installment:{paid:8,total:60},note:"2026.4~2031.3"},
-      {id:"hyundai_mine",company:"현대카드",name:"MM · 내 카드",amount:273000,icon:"mm-mine",note:"10일 결제"},
-      {id:"shinhan",company:"신한카드",name:"국방전자 Lady카드",amount:70000,icon:"shinhan",performance:{target:SHINHAN_PERFORMANCE_TARGET,label:"3개월 실적"}},
-      {id:"tossbank",company:"토스뱅크",name:"토스뱅크 체크카드",amount:0,icon:"tossbank",note:"교통비·용돈 · 토스뱅크 계좌",excludeFromBill:true},
-      {id:"living",company:"수동 생활비 장부",name:"생활비카드",icon:"living",excludeFromBill:true},
-      {id:"kbank",company:"케이뱅크",name:"ONE(K-패스) 체크",amount:0,icon:"kbank",note:"카드·계좌 해지 · 기존 내역",excludeFromBill:true}
-    ];
-    const RECENT_CARD_NAMES = {
-      shinhan:"국방신한카드",naver:"네이버카드",hyundai_mine:"현대MM내것",hyundai_mom:"현대MM엄마",
-      samsung:"삼성카드",kbank:"케이뱅크",tossbank:"토스뱅크",living:"생활비카드"
-    };
-    const DEFAULT_TRANSACTIONS = {
-      "history-202610-naver":{cardId:"naver",recordType:"statement",status:"confirmed",amount:471691,billingCycle:"2026-10-10"},
-      "history-202610-mom":{cardId:"hyundai_mom",recordType:"statement",status:"confirmed",amount:1226276,billingCycle:"2026-10-10"},
-      "history-202611-naver":{cardId:"naver",recordType:"statement",status:"confirmed",amount:446791,billingCycle:"2026-11-10"},
-      "history-202611-mom":{cardId:"hyundai_mom",recordType:"statement",status:"confirmed",amount:3650476,billingCycle:"2026-11-10"},
-      "shinhan-20261123-22000":{cardId:"shinhan",date:"11.23",merchant:"교촌치킨(식사)",amount:22000,billingCycle:BILLING_CYCLE,includedInBase:true,paidImmediately:true},
-      "shinhan-20261121-48000":{cardId:"shinhan",date:"11.21",merchant:"스팀게임(에이스컴뱃8)",amount:48000,billingCycle:BILLING_CYCLE,includedInBase:true,paidImmediately:true},
-      "hyundai-mine-20261123-15500":{cardId:"hyundai_mine",recordType:"transaction",status:"approved",date:"11.23",merchant:"네이버페이",detail:"탄산치약(일본)",amount:15500,billingCycle:BILLING_CYCLE,includedInBase:false,questionRequired:false,resolved:true,owner:"mine",ownerResolved:true},
-      "hyundai-mine-20261117-183000":{cardId:"hyundai_mine",date:"11.17",merchant:"삼대도매횟집(식사)",amount:183000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mine-20261112-90000":{cardId:"hyundai_mine",date:"11.12",merchant:"음주측정기 구매",amount:90000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261122-17510":{cardId:"hyundai_mom",date:"11.22",merchant:"KCP-쿠팡페이",amount:17510,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia1":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:30600,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia2":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:22493,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261120-aia3":{cardId:"hyundai_mom",date:"11.20",merchant:"AIA생명보험",amount:25813,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-hospital":{cardId:"hyundai_mom",date:"11.14",merchant:"청주성모병원",amount:513000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-toys":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 토이저러스",amount:109000,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-204000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 베네통키즈",amount:204000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-17000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 소로리",amount:17000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-13000":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 제주삼대",amount:13000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261114-11800":{cardId:"hyundai_mom",date:"11.14",merchant:"롯데쇼핑 금용",amount:11800,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261113-13100":{cardId:"hyundai_mom",date:"11.13",merchant:"겸하당",amount:13100,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-103600":{cardId:"hyundai_mom",date:"11.07",merchant:"티머니시외버스모바일결제",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-30000":{cardId:"hyundai_mom",date:"11.07",merchant:"CGV",amount:30000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261107-10000":{cardId:"hyundai_mom",date:"11.07",merchant:"CGV",amount:10000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261106-103600":{cardId:"hyundai_mom",date:"11.06",merchant:"티머니시외버스모바일결제",amount:103600,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261104-18900":{cardId:"hyundai_mom",date:"11.04",merchant:"나이스-쿠팡",amount:18900,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261031-52000":{cardId:"hyundai_mom",date:"10.31",merchant:"도가네매운탕",amount:52000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261031-11300":{cardId:"hyundai_mom",date:"10.31",merchant:"바나프레소청주금천점",amount:11300,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-22000":{cardId:"hyundai_mom",date:"10.30",merchant:"나이스-쿠팡",amount:22000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-1000":{cardId:"hyundai_mom",date:"10.30",merchant:"티머니고속버스",amount:1000,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "hyundai-mom-20261030-700":{cardId:"hyundai_mom",date:"10.30",merchant:"전국고속버스운송사업조합",amount:700,recordType:"statement_item",billingCycle:BILLING_CYCLE,includedInBase:true},
-      "samsung-202611-installment":{cardId:"samsung",date:"11월",merchant:"테슬라 오토카드할부",amount:764987,billingCycle:BILLING_CYCLE,includedInBase:true},
-      "kbank-202610-transit":{cardId:"kbank",date:"10월",merchant:"후불교통(10월 이용분)",amount:34000,recordType:"scheduled_debit",paymentDate:"2026-11-16",includedInBase:true},
-      "kbank-20261116-refund":{cardId:"kbank",date:"11.16",merchant:"K-패스 환급(10월 이용분)",amount:-10940,recordType:"cashback",paymentDate:"2026-11-16",includedInBase:true,credit:true}
-    };
-    const FIXED_EXPENSES = [
-      {id:"gas",label:"관사 도시가스",amount:11620,day:"05~07",paid:"11.05",variableAmount:true,previousMonth:true,aliases:["부산도시가스"]},
-      {id:"icloud",label:"애플 아이클라우드",amount:1100,day:"09",paid:"11.09",aliases:["apple","아이클라우드"]},
-      {id:"child-insurance",label:"최이현 어린이보험 (현대해상)",amount:75370,day:"10~12",paid:"11.10",aliases:["현대해상"]},
-      {id:"indemnity",label:"최영현 실손보험 (한화)",amount:139030,day:"11~12",paid:"11.11",aliases:["한화손해보험"]},
-      {id:"driver",label:"최영현 운전자보험 (한화)",amount:9941,day:"11~12",paid:"11.11",aliases:["한화손해보험"]},
-      {id:"talk-drawer",label:"카카오톡 톡서랍",amount:2500,day:"12",paid:"11.12",aliases:["apple","톡서랍"]},
-      {id:"gpt-subscription",label:"GPT 구독",day:"12",firstMonth:"2027-01",variableAmount:true,expectedAmount:"USD 22",aliases:["openai","chatgpt","gpt 구독"]},
-      {id:"internet",label:"SKT 인터넷 요금",amount:16500,day:"14",paid:"11.14",canonicalMerchant:"SK텔레콤유선서비스",aliases:["sk텔레콤유선서비스","인터넷"]},
-      {id:"mobile",label:"SKT 휴대폰 요금",amount:54250,day:"14",paid:"11.14",canonicalMerchant:"SKT 휴대폰 요금",aliases:["skt","휴대폰"]},
-      {id:"youtube",label:"유튜브 프리미엄",amount:14500,day:"15",paid:"11.15",aliases:["네이버파이낸셜","유튜브"]},
-      {id:"baemin-club",label:"배민클럽",amount:3990,day:"15",firstMonth:"2026-12",requireAlias:true,aliases:["배민클럽","배민 클럽","배달의민족클럽","배달의민족 클럽","배달의 민족 클럽"]},
-      {id:"tesla",label:"테슬라 커넥티비티",amount:9900,day:"16",paid:"11.16",aliases:["tesla motors","테슬라"]},
-      {id:"coupang-wow",label:"쿠팡정기구독",amount:7890,day:"24",aliases:["쿠팡"]}
-    ];
-    const NAVER_RECORDED_EXPENSES = FIXED_EXPENSES.filter(row=>row.paid);
-    const NAVER_RECORDED_TOTAL = NAVER_RECORDED_EXPENSES.reduce((total,row)=>total+row.amount,0);
 
     function normalizeText(value,maxLength){ return String(value==null?"":value).trim().slice(0,maxLength||2000); }
     function won(value){ return Math.abs(Number(value)||0).toLocaleString("ko-KR")+"원"; }
     function make(tag,className,text){ var node=document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; }
-    const SMS_REVIEW_START = Date.parse("2026-11-25T00:00:00+09:00");
     function isSmsRecord(key,item){
       return /^[a-f0-9]{64}$/.test(key)&&item.fingerprint===key;
     }
@@ -851,7 +765,7 @@
       return items.filter(item=>itemCycle(item)===cycle);
     }
     function billingPeriod(cardId,cycle){
-      if(cardId==="living") return "월 800,000원 기준 · 중도입금·상쇄를 제외하고 지출만 누적";
+      if(cardId==="living") return detailsRef.field0;
       if(cardId==="kbank") return "해지 전 교통비와 환급 기록 · 명세서 전월 출금 기준";
       if(cardId==="tossbank") return "토스뱅크 계좌와 연결된 교통비·용돈 내역";
       if(cardId==="samsung") return "테슬라 할부 · 명세서 결제월 기준";
@@ -953,7 +867,6 @@
       return "v2-"+(n>>>0).toString(36);
     }
     // Only the original static list supported the legacy index-only flag.
-    const legacyLivingVersions=["v2-qobhjb","v2-5nn507","v2-1e5liye","v2-1wv48r9","v2-huyo63","v2-rg91ul","v2-qgps8j","v2-azcdza","v2-1hjooer","v2-1mgtmzx","v2-2fgkfh","v2-w5yr6t","v2-1a3d5js","v2-oq33bj","v2-1tq0qmh","v2-1ii621r","v2-1fdgpab","v2-1xvst6n","v2-1m9rgef","v2-r6z2b8","v2-1wyraz4","v2-1cmxoc2","v2-14jwot1","v2-11xqqwu","v2-17eioqt","v2-yuvh47","v2-1ir68re"];
     function livingHidden(row){
       if(Object.hasOwn(records.transactions||{},row.key))return false;
       try{
@@ -995,9 +908,9 @@
       return Number.isFinite(item?.editedAmount)?item.editedAmount-(item.statementAmount??item.amount):0;
     }
     function scheduledSamsungRow(card,cycle){
-      if(card.id!=="samsung"||cycle<=BILLING_CYCLE||cycle>"2031-03-10") return null;
+      if(card.id!=="samsung"||cycle<=BILLING_CYCLE||cycle>detailsRef.field1) return null;
       var row=editableLedgerRow("samsung-installment-"+cycle,"installment",{
-        cardId:card.id,billingCycle:cycle,date:cycle.slice(5,7)+"월",merchant:"테슬라 오토카드할부 (예정)",amount:card.amount
+        cardId:card.id,billingCycle:cycle,date:cycle.slice(5,7)+"월",merchant:detailsRef.field2,amount:card.amount
       });
       return row.dashboardDeleted?null:row;
     }
@@ -1199,6 +1112,141 @@
       const prior=(account.concurrentAt??account.pendingAt??account.deposit?.at)>b.at;
       return [money(b.value),(prior?"입금 전 · ":"")+new Date(b.at+32400000).toISOString().slice(0,19).replace("T"," ")+" 수신"];
     }
+    // Manual notes are independent of card, budget, income and bank balances.
+    const manualPath="finance_pocket_v1";
+    let manualRows=null,manualDraft=null,manualNotice="",manualOff=null;
+    const pocketId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+    function validDay(day){
+      return typeof day==="string"&&/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.parse(day))&&new Date(day).toISOString().slice(0,10)===day;
+    }
+    function validPocket(row){
+      return row&&validDay(row.day)&&Number.isSafeInteger(row.amount)&&row.amount>0&&row.amount<=999999999&&
+        typeof row.memo==="string"&&row.memo.length<=80&&["expense","deposit"].includes(row.kind)&&
+        Number.isSafeInteger(row.rev)&&row.rev>0&&typeof row.deleted==="boolean"&&/^[a-f0-9]{32}$/.test(row.op);
+    }
+    function pocketCycle(day){
+      return shiftMonth(day.slice(0,7),Number(day.slice(8))>=BILLING_VIEW_SWITCH_DAY?1:0)+"-10";
+    }
+    function pocketChoice(previous,next){
+      if(previous?.op===next.op)return;
+      if(previous?.deleted||(previous?.rev??0)!==next.rev-1)return;
+      return next;
+    }
+    function stopManual(temporary){
+      manualOff?.();manualOff=null;manualRows=null;manualNotice="";
+      const dlg=document.getElementById("manual-editor"),form=dlg.querySelector("form");
+      if(temporary&&manualDraft&&dlg.open&&!manualDraft.next)rememberPocket();
+      if(temporary&&manualDraft)manualDraft.pending=false;
+      if(!temporary)manualDraft=null;
+      if(dlg.open)dlg.close();
+      form.reset();form.querySelector("output").textContent="";
+    }
+    function watchManual(api,session){
+      const ref=api.ref(api.database,manualPath);
+      const refresh=()=>{if(firebaseReady&&financeAllowed())renderSummary()};
+      manualOff=api.onValue(ref,snap=>{
+        if(ownerSession!==session||!financeAllowed())return;
+        const rows=snap.val()??{};
+        manualRows=Object.entries(rows).every(([id,row])=>/^[a-f0-9]{32}$/.test(id)&&validPocket(row))?rows:null;
+        if(manualDraft?.next&&rows[manualDraft.id]?.op===manualDraft.next.op){
+          manualNotice="저장 확인";manualDraft=null;
+          const dlg=document.getElementById("manual-editor");if(dlg.open)dlg.close();
+        }
+        refresh();
+      },()=>{if(ownerSession===session){manualRows=null;refresh()}});
+    }
+    function manualSection(detail,plus){
+      const ready=!!manualRows&&firebaseReady&&financeAllowed();
+      plus.disabled=!ready||(!manualDraft&&activeCycle>currentBillingCycle(SEOUL_DATE.format(new Date())));
+      plus.setAttribute("aria-label",manualDraft?"용돈 작성 계속":"용돈 내역 추가");
+      plus.onclick=()=>{detail.hidden=false;editPocket()};
+      const text=ready?"수기 내역만 별도 집계 · 실제 잔액과 카드 실적에는 반영하지 않습니다.":"수기 내역 연결 확인 중 · 저장 불가";
+      detail.replaceChildren(make("p","detail-title",activeCycle>currentBillingCycle(SEOUL_DATE.format(new Date()))?"미래 회차에는 수기 내역을 추가할 수 없습니다.":text));
+      if(!ready)return;
+      if(manualNotice)detail.append(make("output","detail-title",manualNotice));
+      if(manualDraft){const resume=make("button","manual-row","작성 중인 내역 확인");resume.onclick=()=>editPocket();detail.append(resume)}
+      const rows=Object.entries(manualRows).filter(([,v])=>!v.deleted&&pocketCycle(v.day)===activeCycle).sort((a,b)=>b[1].day.localeCompare(a[1].day)||a[0].localeCompare(b[0]));
+      const total=kind=>rows.reduce((n,[,v])=>v.kind===kind?n+v.amount:n,0);
+      detail.append(make("h3","detail-title","수기 지출 "+won(total("expense"))+" · 수기 입금 "+won(total("deposit"))));
+      for(const [id,v] of rows){
+        const row=make("button","manual-row");
+        row.append(make("span","",v.day.slice(5)+" · "+(v.memo||"메모 없음")),make("strong","",(v.kind==="deposit"?"입금 ":"지출 ")+won(v.amount)+" ›"));
+        row.disabled=!!manualDraft&&manualDraft.id!==id;row.onclick=()=>editPocket(id);detail.append(row);
+      }
+    }
+    function rememberPocket(){
+      const fields=document.querySelector("#manual-editor form").elements;
+      manualDraft.data={day:fields.day.value,kind:fields.kind.value,memo:fields.memo.value,amount:fields.amount.value};
+    }
+    function editPocket(id){
+      if(!financeAllowed()||!manualRows||!firebaseReady)return;
+      const dialog=document.getElementById("manual-editor"),form=dialog.querySelector("form"),fields=form.elements;
+      const row=id?manualRows[id]:null;
+      if(id&&(!row||row.deleted||manualDraft&&manualDraft.id!==id))return;
+      const today=SEOUL_DATE.format(new Date());
+      manualDraft??={id:id||pocketId(),rev:row?.rev||0,data:row||{day:pocketCycle(today)===activeCycle?today:activeCycle.slice(0,7)+"-01",amount:"",kind:"expense",memo:""}};
+      const d=manualDraft,output=form.querySelector("output");
+      manualNotice="";
+      for(const k of ["day","kind","memo","amount"])fields[k].value=d.data[k];
+      fields.day.max=today;
+      dialog.querySelector("h2").textContent=d.rev?"용돈 수기 수정":"용돈 수기 추가";
+      const disabled=value=>{for(const k of ["day","kind","memo","amount","removeRow","save"])fields[k].disabled=value};
+      disabled(false);fields.removeRow.hidden=!d.rev;
+      fields.save.textContent=d.next?"저장 재확인":"저장";
+      output.textContent=d.next?"결과 미확인 · 같은 요청으로 다시 확인합니다.":"카드·문자 자동 내역과 겹치는 건은 추가하지 마세요.";
+      if(d.next){disabled(true);fields.save.disabled=!!d.pending}
+      function close(){
+        if(d.pending||d.next){if(!confirm("저장 결과가 미확인입니다. 요청이 반영될 수 있습니다. 작성 화면을 닫을까요?"))return}
+        else manualDraft=null;
+        dialog.close();renderSummary();
+      }
+      fields.dismiss.onclick=close;
+      dialog.oncancel=e=>{e.preventDefault();close()};
+      fields.removeRow.onclick=()=>{if(confirm("이 수기 내역 한 건을 삭제할까요? 은행·카드 기록은 유지됩니다."))save(true)};
+      form.onsubmit=e=>{e.preventDefault();save(false)};
+      async function save(deleted){
+        if(d.pending||!financeAllowed()||!manualRows||d!==manualDraft)return;
+        if(!d.next){
+          rememberPocket();
+          const data=deleted?manualRows[d.id]:d.data;
+          if(!data)return;
+          const next={day:data.day,kind:data.kind,memo:data.memo.trim(),amount:Number(data.amount),rev:d.rev+1,op:pocketId(),deleted};
+          if(!validPocket(next)||next.day>today||pocketCycle(next.day)<BILLING_CYCLE){output.textContent="날짜와 금액을 확인하세요.";return}
+          if(!deleted){
+            const alike=Object.entries(manualRows).some(([k,r])=>k!==d.id&&!r.deleted&&r.amount===next.amount&&r.kind===next.kind&&r.day===next.day)
+              ||Object.values(records.transactions).some(r=>!r.dashboardDeleted&&r.cardId==="tossbank"&&Math.abs(r.amount)===next.amount&&itemCycle(r)===pocketCycle(next.day));
+            if(alike&&!confirm("같은 금액의 수기 또는 카드 내역이 있습니다. 별도 내역으로 저장할까요?"))return;
+          }
+          d.next=next;
+        }
+        const session=ownerSession,op=d.next,api=firebaseApi;
+        const current=()=>financeAllowed()&&ownerSession===session&&manualDraft===d;
+        disabled(true);d.pending=true;output.textContent="저장 확인 중";
+        try{
+          const result=await api.runTransaction(api.ref(api.database,manualPath+"/"+d.id),prev=>{
+            if(!current())return;
+            return pocketChoice(prev,op);
+          },{applyLocally:false});
+          if(!current())return;
+          const value=result.snapshot.val();
+          if(!result.committed&&value?.op!==op.op){
+            output.textContent="다른 기기에서 변경됨 · 입력을 확인한 뒤 닫고 최신 내역을 여세요.";
+            d.next=null;return;
+          }
+          manualNotice=op.deleted?"삭제 확인":"저장 확인";
+          manualDraft=null;dialog.close();renderSummary();
+        }catch(error){
+          if(current()&&/permission[ _-]?denied/i.test(error?.code||"")){
+            d.next=null;disabled(false);fields.save.textContent="저장";
+            output.textContent="저장 거부 · 본인 연결 상태를 확인하세요.";
+          }else if(current()){
+            output.textContent="저장 미확인 · 같은 요청으로 재시도하세요.";
+            fields.save.textContent="재시도";fields.save.disabled=false;
+          }
+        }finally{if(current())d.pending=false}
+      }
+      dialog.showModal();
+    }
     function pocketPanel(){
       if(!financeAllowed())return make("article");
       const detail=document.getElementById("pocket-detail"),card=make("article","summary-card pocket");
@@ -1209,12 +1257,9 @@
       toggle.setAttribute("aria-expanded",String(!detail.hidden));
       toggle.setAttribute("aria-controls",detail.id);
       toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute("aria-expanded",String(!detail.hidden))};
-      plus.setAttribute("aria-label","용돈 수기 등록 · 저장 제한 안내");
-      plus.onclick=()=>{detail.hidden=false;toggle.setAttribute("aria-expanded","true");detail.querySelector("p").focus()};
       card.append(toggle,plus);
-      const hint=make("p","detail-title","수기 추가는 본인 전용 저장 권한이 필요합니다. 기존 내역 편집은 잔액에 영향을 주지 않습니다.");
-      hint.tabIndex=-1;
-      detail.replaceChildren(hint,make("h3","detail-title","선택 회차 · 토스 체크와 교통·환급"));
+      manualSection(detail,plus);
+      detail.append(make("h3","detail-title","선택 회차 · 토스 체크와 교통·환급"));
       if(showsCard("tossbank",activeCycle))detail.append(detailsFor(CARDS.find(c=>c.id==="tossbank")));
       else detail.append(make("p","detail-title","이 회차에 확인된 내역 없음"));
       const old=activeCycle<currentBillingCycle(SEOUL_DATE.format(new Date()))&&showsCard("kbank",activeCycle);
@@ -1284,13 +1329,14 @@
       }
     };
     function discardExpired(){
-      if(ownerSession&&!financeAllowed()){lockFinance();updateAgenda.connection(false);return}
+      if(ownerSession&&!financeAllowed()){lockFinance(!navigator.onLine);updateAgenda.connection(false);return}
       if(brief&&Date.now()-brief.checkedAt>=480000){acceptBrief(null);window.refreshMilestones?.()}
       if(accounts&&Date.now()-accounts.checkedAt>=480000)renderTossAccount(null);
     }
     window.addEventListener("pageshow",discardExpired);
     document.addEventListener("visibilitychange",discardExpired);
     }
+    let connectionPhase="restoring";
     // Finance has its own listener lifetime. Only the verified private session
     // may start it. Unsubscribing alone cannot invalidate callbacks already queued.
     let ownerSession=null, ledgerOff=null, ledgerStart=null, localInbox=null;
@@ -1298,7 +1344,9 @@
       return !!ownerSession&&navigator.onLine&&ownerSession();
     }
     function lockFinance(waiting=false){
-      document.querySelector("#asset-locked a").textContent=waiting?"자동 재연결 중 · 연결 상태 확인 ›":"본인 연결 후 자산 확인하기 ›";
+      stopManual(waiting);
+      loadReference(null);
+      document.querySelector("#asset-locked a").textContent=connectionPhase==="restoring"?"연결 확인 중":waiting?"자동 재연결 중 · 연결 상태 확인 ›":"본인 연결 후 자산 확인하기 ›";
       ownerSession=null;
       const off=ledgerOff;ledgerOff=null;
       firebaseReady=false;syncState="connecting";
@@ -1322,19 +1370,21 @@
       form.elements.amount.closest("label").firstChild.textContent="금액 (원)";
       document.getElementById("entry-edit-error").textContent="";
       delete document.getElementById("loan-body").dataset.loanStart;
-      for(const id of ["insurance-info","loan-body","stock-section","private-inbox-body"])document.getElementById(id).textContent="본인 연결 후 확인할 수 있습니다.";
+      for(const id of ["insurance-info","loan-body","stock-section","private-inbox-body"])document.getElementById(id).textContent=connectionPhase==="restoring"?"연결 확인 중":"본인 연결 후 확인할 수 있습니다.";
       localInbox?.(false);
       off?.();
     }
-    function openFinance(valid){
+    function openFinance(valid,reference){
       if(!valid()||!navigator.onLine)return;
       if(financeAllowed())return;
-      lockFinance();
+      lockFinance(true);
+      loadReference(reference);
       ownerSession=valid;
       document.getElementById("asset-section").dataset.owner="yes";
       document.getElementById("offline-note").hidden=false;
       localInbox?.(true);
       ledgerStart?.();
+      if(firebaseApi&&financeAllowed())watchManual(firebaseApi,valid);
     }
     function summaryCard(label,value,note,className){
       var box=make("article","summary-card "+(className||""));
@@ -1571,7 +1621,7 @@
           amountLine.append(due);
         }
         var note=card.note||card.point||"";
-        if(card.id==="living") note=livingLedger(activeCycle).recorded?"예산 잔여 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
+        if(card.id==="living") note=livingLedger(activeCycle).recorded?"예산 잔여 "+signedWon(livingLedger(activeCycle).balance)+detailsRef.field3:"생활비 미등록";
         var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
@@ -1683,7 +1733,7 @@
       if(cycle>=today&&(!firebaseReady||cardDue>0)){
         upcoming.push([cycle,"카드 결제 예정","#asset-section",firebaseReady?won(cardDue)+" · 장부 기준":"장부 금액 확인 대기"]);
       }
-      if(lifeDate<="2032-11-10") upcoming.push([lifeDate,"신한라이프 자동이체","#insurance-section",won(SHINHAN_LIFE_PREMIUM)]);
+      if(lifeDate<=detailsRef.field4) upcoming.push([lifeDate,"신한라이프 자동이체","#insurance-section",won(SHINHAN_LIFE_PREMIUM)]);
       if(loanDate>=today) upcoming.push([loanDate,"아파트 대출 실행 예정","#loan-section","실제 약정 확인 대기"]);
       var host=document.getElementById("home-upcoming");
       if(!upcoming.length){host.replaceChildren(make("p","empty","등록된 예정 일정이 없습니다."));return;}
@@ -1797,7 +1847,7 @@
         "네이버플러스 멤버십 자동결제 시 멤버십 이용권 제공",
         "네이버플러스 멤버십 적립 대상은 월 20만원 이용액까지 5%, 그 외 국내외 결제는 1% 적립",
         "도시가스·전기·아파트관리비·세금·공과금은 실적과 적립에서 제외",
-        "등록된 SKT 휴대폰 요금은 실적에서 제외"
+        detailsRef.field16
       ],"https://www.hyundaicard.com/upload/card/T_AEI-20260309-1644-88_%EA%B8%88%EC%86%8C%EB%B2%95_%EB%84%A4%EC%9D%B4%EB%B2%84%20%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9C%20Ed1_v1.pdf","카드사 앱으로 확인한 달은 확정 실적을, 그 외에는 달력월 이용액 기준 추정치를 표시합니다.");
       var naverStatus=spend>=300000?"추정 실적 충족":"집계 중";
       if(Object.hasOwn(NAVER_CONFIRMED_BENEFIT_SPEND,naverMonth)){
@@ -1817,7 +1867,7 @@
         make("p","",billingLabel(activeCycle)+" 결제 예정액 합계 "+signedWon(mmBill))
       );
       host.append(mm);
-      var lady=benefitCard("국방전자 Lady카드","최근 3개월 · 관리 목표 50만원","결제 할인",[
+      var lady=benefitCard("국방전자 Lady카드",detailsRef.field5,"결제 할인",[
         "아웃백 20% 현장할인 · 전월 30만원 이상 · 연 4회 · 건당 20만원 결제액까지 · 중복할인 제외",
         "복지포인트는 일시불에서 우선 사용하며 매년 11월 30일까지 사용 가능",
         "군 체력단련장·휴양시설 10% 할인, 기본 월 2만원 한도. 전월 70만원 이상이면 1만원 추가",
@@ -1834,7 +1884,7 @@
         make("p","",ladyMonths.join(" · "))
       );
       host.append(lady);
-      host.append(benefitCard("삼성 iD SELECT ALL","현재 테슬라 할부 전용","결제 할인",[
+      host.append(benefitCard("삼성 iD SELECT ALL",detailsRef.field6,"결제 할인",[
         "아파트관리비·이동통신 또는 교육 10% 할인",
         "음식점·편의점·할인점·주유 7% 할인",
         "디지털콘텐츠·멤버십 50% 할인"
@@ -1843,7 +1893,7 @@
         "K-패스 환급은 적용 대상이면 후불교통 출금일에 연결계좌로 지급",
         "2026년 추가 교통 혜택은 전월 교통비 5만원 이상일 때 적용",
         "전월 카드 사용 30만원 이상이면 추가 교통 혜택이 최대 5,000원"
-      ],"https://www.kbanknow.com/web/service/benefit-detail/1683","10월 교통비는 5만원 미만이므로 추가 교통 이벤트 기준에는 미달합니다. K-패스 환급 10,940원은 별도로 반영돼 있습니다."));
+      ],"https://www.kbanknow.com/web/service/benefit-detail/1683",detailsRef.field7));
     }
     function livingMeter(percent){
       var bar=make("span","living-meter"+(percent>100?" over-budget":"")), fill=make("i");
@@ -1917,17 +1967,17 @@
         item.cardId==="naver"&&item.status==="approved"&&affectsCardTotal(item)&&billedAmount(item)>0);
       var confirmed=new Set(approvals.filter(item=>matchesFixedExpense(expense,item)).map(transactionMonth).filter(Boolean));
       for(var candidate of new Set(approvals.map(transactionMonth).filter(Boolean))){
-        if(candidate<=BASE_MONTH||candidate>month||candidate>"2029-06"||confirmed.has(candidate)) continue;
+        if(candidate<=BASE_MONTH||candidate>month||candidate>detailsRef.field8||confirmed.has(candidate)) continue;
         var cycle=shiftMonth(candidate,1)+"-10";
         if(naverSchedulePayments(billingItems("naver",cycle),candidate).has(expense.id)) confirmed.add(candidate);
       }
       if(expense.paid) confirmed.add(BASE_MONTH);
-      var extra=[...confirmed].filter(value=>value>"2026-04"&&value<=month&&value<="2029-06").length;
-      var paid=Math.min(60,22+extra);
-      return {paid:paid,total:60,label:"확인"};
+      var extra=[...confirmed].filter(value=>value>detailsRef.field9&&value<=month&&value<=detailsRef.field10).length;
+      var paid=Math.min(detailsRef.field11,detailsRef.field12+extra);
+      return {paid:paid,total:detailsRef.field13,label:"확인"};
     }
     function scheduledPremiumProgress(endMonth,throughMonth,label){
-      var total=240;
+      var total=detailsRef.field14;
       var monthsLeft=(Number(endMonth.slice(0,4))-Number(throughMonth.slice(0,4)))*12+
         Number(endMonth.slice(5))-Number(throughMonth.slice(5));
       var remaining=Math.min(total,Math.max(0,monthsLeft));
@@ -1970,7 +2020,7 @@
         const match=member===0?({2:medical,3:driver})[i]:null;
         point(d,"납부",match?match.status.text:"개별 납부 미확인",c.term||"납입 조건 미확인");
         if(match)point(d,"선택 회차",money(match.amount),match.checked?"카드 결제 확인":"납부 증빙 대기");
-        if(match===driver&&month>="2026-04"){
+        if(match===driver&&month>=detailsRef.field15){
           const progress=driverPremiumProgress(driver.expense,month);
           point(d,"납입 진행",progress.paid+" / "+progress.total,progress.label);
         }
@@ -2224,12 +2274,8 @@
     lockFinance();
     showDashboardView();
     refreshAtSeoulMidnight();
-    (async function(){
-      try{
-        var appModule=await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js");
-        var dbModule=await import("https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js");
-        var database=dbModule.getDatabase(appModule.initializeApp(firebaseConfig));
-        firebaseApi={database:database,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
+    function connectLedger(dbModule,database){
+        firebaseApi={database:database,onValue:dbModule.onValue,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
         var dataRef=dbModule.ref(database,DB_PATH);
         ledgerStart=()=>{
           const session=ownerSession;
@@ -2239,11 +2285,9 @@
           records={transactions:{},updates:{},messages:{},statementChecks:{}};
           if(snapshot.exists()){var value=snapshot.val()||{}; records.transactions=value.transactions||{}; records.updates=value.updates||{}; records.messages=value.messages||{}; records.statementChecks=value.statementChecks||{};}
           firebaseReady=true; syncState="online"; renderAll();
-          },function(){if(session===ownerSession)lockFinance()});
+          },function(){if(session===ownerSession){lockFinance();document.querySelector("#asset-locked a").textContent="원장 연결 확인 필요 ›"}});
         };
-        ledgerStart();
-      }catch(error){firebaseReady=false;syncState="offline";renderAll();}
-    })();
+    }
   </script>
   <script>
 (function(){
@@ -3137,7 +3181,7 @@ function setupAgenda(){
       const list=rows.filter(e=>onDay(e,day)).sort((x,y)=>Number(y.dayOnly)-Number(x.dayOnly)||(x.dayOnly?Number(!!y.named)-Number(!!x.named):0)||x.at-y.at);
       const past=list.filter(e=>day===today&&e.until<=now);
       for(const e of list)if(!past.includes(e))slot(host,e,dayLabel(e),day===today&&!e.dayOnly&&e.at<=now&&e.until>now);
-      if(!list.length)host.append(el("p",!ready?"본인 연결 후 일정을 확인할 수 있습니다.":events.issue||events.missing||events.invalid?"일정 확인 대기":day<today?"이전 일정은 조회 범위 밖입니다.":"등록된 일정이 없습니다."));
+      if(!list.length)host.append(el("p",!ready?(connectionPhase==="restoring"?"일정 확인 중":"본인 연결 후 일정을 확인할 수 있습니다."):events.issue||events.missing||events.invalid?"일정 확인 대기":day<today?"이전 일정은 조회 범위 밖입니다.":"등록된 일정이 없습니다."));
       if(past.length){
         const box=disclosure(host,host.id+"-past","지난 일정 "+past.length+"건");box.className="past";
         for(const e of past)slot(box,e,dayLabel(e));
@@ -3150,7 +3194,7 @@ function setupAgenda(){
     const mail=el("div");mail.id="home-mail";hero.append(mail);
     const due=ready?notes.rows.filter(n=>n.at<today+DAY&&!notes.issue).length:0;
     if(due){const a=el("a","오늘까지 확인할 메모 "+due+"건  ›","action-link");a.href="#home-notes";a.onclick=()=>{const first=notes.rows.find(r=>r.at<today+DAY&&r.category);if(first){selectedGroup=first.category;paint();const group=byId("notes-"+selectedGroup);if(group)group.open=true}};hero.append(a)}
-    if(!ready){const a=el("a","연결 상태 확인  ›","action-link");a.href="#gmail-home";hero.append(a)}
+    if(!ready&&connectionPhase!=="restoring"){const a=el("a","연결 상태 확인  ›","action-link");a.href="#gmail-home";hero.append(a)}
     const week=el("section",null,"block");week.id="week-plan";
     const strip=el("div",null,"week-strip");
     week.append(el("h2","이번 주"),strip);
@@ -3354,7 +3398,7 @@ const updateAgenda=setupAgenda();
   let stop,epoch=0,previous;
   function reset(message,all){
     ++epoch;
-    lockFinance();
+    lockFinance(!all&&message==="본인 계정 확인 중");
     stop?.();stop=null;window.ownerBrief?.(null);updateAgenda.connection(false);
     if(all)window.clearDashboardGmail?.();
     renderTossAccount(null);
@@ -3372,6 +3416,7 @@ const updateAgenda=setupAgenda();
     const auth=authSdk.initializeAuth(app,{persistence:authSdk.indexedDBLocalPersistence,
       popupRedirectResolver:authSdk.browserPopupRedirectResolver});
     const db=dbSdk.getDatabase(app);
+    connectLedger(dbSdk,db);
     const root="finance_mail_private";
     function show(message){
       panel.hidden=direct.hidden;
@@ -3417,18 +3462,20 @@ const updateAgenda=setupAgenda();
         list.append(row);
       }
     }
-    const providerReady=await fetch("https://identitytoolkit.googleapis.com/v1/projects?key="+encodeURIComponent(firebaseConfig.apiKey),
+    const providerReady=fetch("https://identitytoolkit.googleapis.com/v1/projects?key="+encodeURIComponent(firebaseConfig.apiKey),
       {credentials:"omit",referrerPolicy:"no-referrer"}).then(r=>r.json())
       .then(project=>project.authorizedDomains?.includes(location.hostname)).catch(()=>false);
     async function change(user){
+      connectionPhase=user?"restoring":"absent";
       reset(user?"본인 계정 확인 중":"본인 연결 필요",previous!==undefined&&previous!==user?.uid);
       previous=user?.uid??null;
       const generation=epoch;
       const current=()=>generation===epoch&&auth.currentUser?.uid===user?.uid;
-      button.hidden=!user&&!providerReady;
+      button.hidden=true;
+      if(!user)providerReady.then(ok=>{if(current())button.hidden=!ok});
       button.textContent=user?"전체 연결 해제":"이 기기에서 연결 유지";
       if(!user)return;
-      const deny=()=>{if(current()){reset("본인 연결 확인 실패",true);show("소유자 계정과 연결 상태를 확인해 주세요.");}};
+      const deny=()=>{if(current()){connectionPhase="invalid";button.hidden=false;reset("본인 연결 확인 실패",true);show("소유자 계정과 연결 상태를 확인해 주세요.");}};
       try{
         if(!await window.isDashboardOwner(user)){deny();return}
         if(!current())return;
@@ -3461,15 +3508,27 @@ const updateAgenda=setupAgenda();
         const connection=active=>{
           if(!current())return;
           const seq=++sequence;unsubscribe?.();unsubscribe=null;
+          if(active)connectionPhase="verified";
           lockFinance(true);clearAccount();
           live=active&&navigator.onLine&&Date.now()<until;updateAgenda.connection(live);
           if(!live){
             list.replaceChildren();status.textContent="연결 확인 중";document.getElementById("agenda-mail").replaceChildren();return;
           }
           const valid=()=>current()&&live&&seq===sequence&&navigator.onLine&&Date.now()<until;
-          unsubscribe=dbSdk.onValue(dbSdk.ref(db,root),snapshot=>{
+          let version=0;
+          unsubscribe=dbSdk.onValue(dbSdk.ref(db,root),async snapshot=>{
             if(!valid())return;
-            openFinance(valid);
+            const turn=++version;
+            if(!financeAllowed()){
+              try{
+                const ref=(await dbSdk.get(dbSdk.ref(db,"finance_reference_v1"))).val();
+                if(!valid()||turn!==version)return;
+                if(ref?.version!==1)throw Error();
+                openFinance(valid,JSON.parse(ref.payload));
+              }catch{if(valid()&&turn===version){lockFinance();show("금융 기준자료 확인 대기")}}
+            }
+            if(!valid()||turn!==version)return;
+            button.hidden=false;
             if(!offAccount)watchAccount();
             render(snapshot,valid);
           },()=>{if(seq===sequence)deny()});
@@ -3503,7 +3562,7 @@ const updateAgenda=setupAgenda();
     window.addEventListener("pageshow",e=>{if(e.persisted)change(auth.currentUser)});
     const hideWhenDirect=()=>{panel.hidden=!direct.hidden?(!auth.currentUser&&!status.textContent):true;};
     new MutationObserver(hideWhenDirect).observe(direct,{attributes:true,attributeFilter:["hidden"]});
-  }catch{button.hidden=true;updateAgenda(null,"개인 연결 미확인");}
+  }catch{connectionPhase="offline";button.hidden=true;updateAgenda(null,"개인 연결 미확인");}
 })();
 </script>
 </body>
