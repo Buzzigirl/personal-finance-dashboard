@@ -11,7 +11,7 @@
   <style>
     :root {
       --page:#f4f7fb; --surface:#fff; --soft:#f1f5fa; --line:#dce5ef;
-      --text:#142033; --muted:#6f7f94; --blue:#2775df; --blue-soft:#e8f2ff;
+      --text:#142033; --muted:#6f7f94; --blue:#8acaff; --blue-soft:#e8f2ff;
       --green:#159b70; --green-soft:#e7f8f1; --orange:#e5792d; --orange-soft:#fff0e4;
       --purple:#7567dd; --red:#c54848; --shadow:0 7px 22px rgba(38,63,96,.07);
     }
@@ -38,15 +38,15 @@
     .sync-dot { width:8px; height:8px; border-radius:50%; background:#e5a326; }
     .header-sync[data-state="online"] .sync-dot { background:var(--green); }
     .header-sync[data-state="offline"] .sync-dot,.header-sync[data-state="error"] .sync-dot { background:var(--red); }
-    .offline { display:none; margin-bottom:8px; padding:9px 10px; border-radius:10px; background:#fff0f0; color:#934343; font-size:.75rem; line-height:1.5; }
+    .offline { display:none; margin-bottom:8px; padding:9px 10px; border-radius:10px; background:#4a2636; color:#ffaaaa; font-size:.75rem; line-height:1.5; }
     .offline.show { display:block; }
     .summary { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px; }
     .summary-card { grid-column:span 3; min-width:0; min-height:66px; padding:8px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); text-align:left; }
     .summary-card.card-totals { grid-column:span 2; min-height:70px; }
     .card-totals .summary-value { font-size:clamp(.78rem,3.65vw,1.12rem); white-space:nowrap; }
-    .summary-card.total { border-color:#c8dbf4; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
+    .summary-card.total { border-color:#1c3652; background:linear-gradient(135deg,var(--blue-soft),var(--surface)); }
     .summary-card.pocket { grid-column:span 5; border-color:transparent; background:var(--green-soft); }
-    .summary-answer { align-self:center; justify-self:end; width:100%; max-width:88px; min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#9a4614; font-size:.65rem; line-height:1.15; text-align:center; }
+    .summary-answer { align-self:center; justify-self:end; width:100%; max-width:88px; min-width:0; min-height:44px; padding:3px 0; border:0; border-radius:8px; background:var(--orange-soft); color:#ffc689; font-size:.65rem; line-height:1.15; text-align:center; }
     .summary-answer.clear { border:1px solid var(--line); background:var(--surface); color:var(--muted); }
     .summary-answer strong { display:block; margin-top:3px; color:var(--text); font-size:.7rem; }
     .summary-label { display:block; color:var(--muted); font-size:.76rem; font-weight:500; }
@@ -55,8 +55,9 @@
     .total .summary-value { color:var(--blue); }
     .summary-breakdown { display:grid; gap:5px; margin-top:5px; }
     .summary-breakdown div { min-width:0; }
-    .summary-breakdown div:last-child { border-top:1px solid #c8dbf4; padding-top:4px; }
+    .summary-breakdown div:last-child { border-top:1px solid #1c3652; padding-top:4px; }
     .pocket .summary-value,.pocket .summary-note { color:var(--green); }
+    .pocket .summary-note{font-size:.73rem;line-height:1.55;word-break:keep-all}
     .section-head { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin:18px 3px 8px; }
     .section-head h2 { margin:0; font-size:.98rem; }
     .section-head span { color:var(--muted); font-size:.7rem; }
@@ -83,7 +84,7 @@
     .toggle { width:20px; height:20px; display:grid; place-items:center; color:var(--muted); font-size:1rem; }
     .toggle::before { content:"＋"; }
     details[open] > summary .toggle::before { content:"−"; }
-    .meter { position:absolute; right:10px; bottom:5px; left:61px; height:3px; overflow:hidden; border-radius:10px; background:#e2e9f1; }
+    .meter { position:absolute; right:10px; bottom:5px; left:61px; height:3px; overflow:hidden; border-radius:10px; background:#1c3652; }
     .meter i { display:block; width:var(--progress,0%); height:100%; border-radius:inherit; background:var(--meter,var(--blue)); }
     .detail { padding:2px 11px 9px; border-top:1px solid var(--line); background:var(--soft); }
     .point { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:9px 0; border-bottom:1px solid var(--line); }
@@ -110,7 +111,7 @@
     .editor-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
     .editor-actions button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:7px; background:var(--surface); }
     #entry-delete { color:var(--red); margin-right:auto; }
-    .editor-actions [type="submit"] { background:var(--blue); color:#fff; }
+    .editor-actions [type="submit"] { background:var(--blue); color:#061727; }
     .transactions li:first-child,.checks li:first-child { border-top:0; }
     .transactions time,.transactions span { color:var(--muted); font-size:.72rem; line-height:1.4; }
     .transactions strong { font-size:.72rem; white-space:nowrap; }
@@ -124,7 +125,7 @@
     .expense-value { min-width:78px; text-align:right; }
     .expense-value small { color:var(--muted); white-space:nowrap; }
     .pending-row .expense-value small { color:var(--orange); }
-    .pending-row { background:rgba(255,240,228,.72); }
+    .pending-row { background:#3c2c24; }
     .detail-title { margin:9px 0 3px; color:var(--muted); font-size:.68rem; font-weight:700; }
     .review-card { padding:9px 10px; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
     .review-card + .review-card { margin-top:7px; }
@@ -138,7 +139,7 @@
     .followup.show { display:block; }
     .followup label { display:block; font-size:.72rem; font-weight:700; }
     textarea { width:100%; margin-top:6px; padding:10px; resize:vertical; border:1px solid var(--line); border-radius:10px; background:var(--soft); color:var(--text); font-size:1rem; }
-    .primary { width:100%; min-height:36px; margin-top:7px; border:0; border-radius:9px; background:var(--blue); color:#fff; font-size:.75rem; font-weight:700; }
+    .primary { width:100%; min-height:36px; margin-top:7px; border:0; border-radius:9px; background:var(--blue); color:#061727; font-size:.75rem; font-weight:700; }
     .primary:disabled { opacity:.45; }
     .empty { min-height:58px; display:grid; place-items:center; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--muted); font-size:.76rem; }
     .update-box { margin-top:16px; overflow:hidden; border:1px solid var(--line); border-radius:14px; background:var(--surface); box-shadow:var(--shadow); }
@@ -162,7 +163,7 @@
     .benefit-body p { margin:6px 0 0; color:var(--muted); font-size:.66rem; line-height:1.5; }
     .benefit-body a { display:inline-block; margin-top:7px; color:var(--blue); font-size:.68rem; font-weight:700; text-decoration:none; }
     .benefit-progress { margin-top:8px; }
-    .benefit-progress div { height:5px; overflow:hidden; border-radius:10px; background:#dfe7f0; }
+    .benefit-progress div { height:5px; overflow:hidden; border-radius:10px; background:#1c3652; }
     .benefit-progress i { display:block; width:100%; height:100%; border-radius:inherit; background:var(--green); }
     .benefit-progress small { display:block; margin-top:4px; color:var(--green); font-size:.66rem; font-weight:700; }
     .additional-title { margin:16px 0 7px; color:var(--purple); font-size:.91rem; }
@@ -172,18 +173,18 @@
     .additional-box > details > summary { min-height:44px; background:var(--soft); }
     .insurance-total { display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 8px; padding:9px 10px; border-radius:8px; background:var(--soft); font-size:.78rem; }
     .insurance-total strong { font-size:.94rem; }
-    .insurance-total small { margin-left:auto; color:#4b5d75; font-size:.75rem; }
+    .insurance-total small { margin-left:auto; color:#b6c9df; font-size:.75rem; }
     .insurance-policy { padding:11px 0; border-bottom:1px solid var(--line); }
     .insurance-policy h4, .insurance-meta, .insurance-progress { display:flex; align-items:baseline; gap:4px 8px; }
     .insurance-policy h4 { justify-content:space-between; margin:0; font-size:.85rem; }
     .insurance-policy h4 strong { flex:none; white-space:nowrap; }
-    .insurance-meta, .insurance-progress, .insurance-note { margin:5px 0 0; color:#4b5d75; font-size:.75rem; line-height:1.45; }
+    .insurance-meta, .insurance-progress, .insurance-note { margin:5px 0 0; color:#b6c9df; font-size:.75rem; line-height:1.45; }
     .insurance-meta, .insurance-progress { flex-wrap:wrap; }
     .insurance-status { display:inline-block; padding:2px 6px; border-radius:5px; background:var(--soft); font-weight:700; }
-    .insurance-status.paid { background:var(--green-soft); color:#126246; }
-    .insurance-status.pending { background:var(--orange-soft); color:#8b4416; }
+    .insurance-status.paid { background:var(--green-soft); color:#6be6b6; }
+    .insurance-status.pending { background:var(--orange-soft); color:#ffc689; }
     .insurance-progress { justify-content:space-between; margin-top:7px; }
-    .insurance-progress strong { color:#214f91; }
+    .insurance-progress strong { color:#8acaff; }
     .insurance-policy .living-meter { margin-top:4px; }
     .insurance-policy .living-meter i { background:#3474c6; }
     .insurance-child { margin-top:9px; }
@@ -214,18 +215,18 @@
     [data-view], #review-section, #card-list, #stock-section, .update-box[id] { scroll-margin-top:90px; }
     .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
     .bottom-nav a { display:grid; place-items:center; min-height:44px; border-radius:8px; color:#435877; font-size:.78rem; font-weight:700; text-decoration:none; white-space:nowrap; }
-    .bottom-nav a[aria-current="page"] { color:#1956a7; background:var(--blue-soft); }
+    .bottom-nav a[aria-current="page"] { color:#8acaff; background:var(--blue-soft); }
     .home-section { margin-top:12px; }
     .home-schedule { list-style:none; margin:0; padding:3px 11px; border:1px solid var(--line); border-radius:14px; background:var(--surface); }
     .home-schedule li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; font-size:.8rem; }
     .home-schedule li+li { border-top:1px solid var(--line); }
-    .home-schedule a, .review-link { color:#1956a7; font-size:.8rem; font-weight:700; text-underline-offset:2px; }
-    .home-schedule time { color:#455873; white-space:nowrap; }
-    .home-status { margin:5px 3px 0; color:#455873; font-size:.75rem; }
+    .home-schedule a, .review-link { color:#8acaff; font-size:.8rem; font-weight:700; text-underline-offset:2px; }
+    .home-schedule time { color:#b6c9df; white-space:nowrap; }
+    .home-status { margin:5px 3px 0; color:#b6c9df; font-size:.75rem; }
     .home-schedule .schedule-description { min-width:0; display:grid; gap:2px; }
-    .home-schedule small { color:#455873; font-size:.72rem; }
-    .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:#126246; font-size:.64rem; font-weight:700; white-space:nowrap; }
-    .statement-badge.pending { background:var(--orange-soft); color:#8b4416; }
+    .home-schedule small { color:#b6c9df; font-size:.72rem; }
+    .statement-badge { display:inline-block; border-radius:5px; padding:1px 4px; background:var(--green-soft); color:#6be6b6; font-size:.64rem; font-weight:700; white-space:nowrap; }
+    .statement-badge.pending { background:var(--orange-soft); color:#ffc689; }
     .issuer-due { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; }
     .statement-due { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:2px 5px; }
     @media (max-width:430px) { .statement-due { flex-direction:column-reverse; align-items:flex-end; } }
@@ -235,44 +236,44 @@
     .private-inbox p { margin:5px 0; font-size:.8rem; line-height:1.5; overflow-wrap:anywhere; }
     .private-tools,.private-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
     .private-tools { margin:8px 0; }
-    .private-tools button,.private-actions button,.private-actions a,.private-import { display:inline-grid; place-items:center; min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:#1956a7; font:inherit; font-size:.77rem; font-weight:700; text-decoration:none; cursor:pointer; }
-    .private-actions button:disabled { color:#55657b; background:var(--soft); cursor:default; }
+    .private-tools button,.private-actions button,.private-actions a,.private-import { display:inline-grid; place-items:center; min-height:36px; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:#8acaff; font:inherit; font-size:.77rem; font-weight:700; text-decoration:none; cursor:pointer; }
+    .private-actions button:disabled { color:#b6c9df; background:var(--soft); cursor:default; }
     .private-import { position:relative; }
     .private-import input { position:absolute; inset:0; opacity:0; width:100%; cursor:pointer; }
     .private-import:focus-within { outline:2px solid var(--blue); }
     .private-inbox form label { display:block; margin:6px 0; font-size:.8rem; }
     .private-inbox input[type="password"] { display:block; width:min(100%,310px); margin-top:3px; padding:8px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:1rem; }
-    .private-note,.private-inbox time { color:#4b5d75; font-size:.75rem; }
-    .private-feedback { display:block; margin:6px 0; color:#214f91; font-size:.8rem; }
+    .private-note,.private-inbox time { color:#b6c9df; font-size:.75rem; }
+    .private-feedback { display:block; margin:6px 0; color:#8acaff; font-size:.8rem; }
     .private-feedback:empty { display:none; }
-    .private-feedback.error { color:#9a3434; }
+    .private-feedback.error { color:#ffaaaa; }
     .private-mail { margin-top:6px; padding:8px; border:1px solid var(--line); border-radius:9px; }
     .private-mail summary { display:list-item; min-height:0; padding:3px 0; overflow-wrap:anywhere; list-style:revert; cursor:pointer; font-size:.82rem; font-weight:700; }
-    .private-status { margin-left:5px; padding:2px 5px; border-radius:4px; background:var(--soft); color:#425877; font-size:.72rem; white-space:nowrap; }
-    .private-status.pending { background:var(--orange-soft); color:#8b4416; }
-    .private-status.done { background:var(--green-soft); color:#126246; }
+    .private-status { margin-left:5px; padding:2px 5px; border-radius:4px; background:var(--soft); color:var(--muted); font-size:.72rem; white-space:nowrap; }
+    .private-status.pending { background:var(--orange-soft); color:#ffc689; }
+    .private-status.done { background:var(--green-soft); color:#6be6b6; }
 
     #gmail-home [hidden] { display:none!important; }
     .gmail-header,.gmail-tools { display:flex; align-items:center; gap:6px; }
     .gmail-header { justify-content:space-between; }
     .gmail-header h2 { flex:1; }
     .gmail-tools { flex-wrap:wrap; margin:4px 0; }
-    #gmail-home button,#gmail-home .gmail-link { min-height:44px; padding:5px 10px; border:0; border-radius:9px; background:var(--soft); color:#244566; font:inherit; font-size:.8rem; font-weight:700; }
+    #gmail-home button,#gmail-home .gmail-link { min-height:44px; padding:5px 10px; border:0; border-radius:9px; background:var(--soft); color:var(--text); font:inherit; font-size:.8rem; font-weight:700; }
     #gmail-home button:disabled { opacity:.52; cursor:default; }
     #gmail-home .gmail-link { display:inline-flex; align-items:center; text-decoration:none; }
-    #gmail-home .gmail-done { background:#e7f1ff; color:#1956a7; }
-    #gmail-home .gmail-delete { color:#a23937; }
+    #gmail-home .gmail-done { background:#1c3652; color:#8acaff; }
+    #gmail-home .gmail-delete { color:#ffaaaa; }
     .gmail-row { padding:12px 0; border-bottom:1px solid var(--line); }
     .gmail-row:last-child { border-bottom:0; }
     .gmail-row h3,.gmail-summary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #gmail-home .gmail-row h3 { margin:0; font-size:.92rem; }
-    #gmail-home .gmail-summary { color:#4b5d75; margin:3px 0 8px; font-size:.78rem; }
+    #gmail-home .gmail-summary { color:#b6c9df; margin:3px 0 8px; font-size:.78rem; }
     .gmail-row-actions { display:flex; gap:5px; justify-content:flex-end; }
-    #gmail-home .gmail-feedback,.gmail-empty { color:#4b5d75; font-size:.76rem; }
+    #gmail-home .gmail-feedback,.gmail-empty { color:#b6c9df; font-size:.76rem; }
     #gmail-home .gmail-feedback:empty { display:none; }
-    #gmail-home .gmail-feedback.error { color:#963024; }
-    .gmail-count { color:#1956a7; font-weight:800; font-size:.83rem; }
-    #gmail-home details summary { min-height:32px; padding:0; color:#4b5d75; font-size:.75rem; }
+    #gmail-home .gmail-feedback.error { color:var(--red); }
+    .gmail-count { color:#8acaff; font-weight:800; font-size:.83rem; }
+    #gmail-home details summary { min-height:32px; padding:0; color:#b6c9df; font-size:.75rem; }
     .gmail-import { margin-top:7px; padding:0; }
     .gmail-import summary { min-height:44px; padding:6px 11px; }
     .gmail-import #private-inbox-body { padding:0 11px 8px; }
@@ -290,7 +291,93 @@
     .agenda-title {display:none}
     .app:has(#agenda:not([hidden])) .agenda-title {display:block;font-size:1.15rem}
     @media(max-width:350px){.bottom-nav a{font-size:.72rem}}
-  </style>
+      :root{color-scheme:dark;--page:#091320;--surface:#112237;--soft:#172c43;--line:#293e54;--text:#f0f5fc;--muted:#afc0d6;--blue:#87cbff;--blue-soft:#183855;--green:#66e6b0;--green-soft:#143c39;--red:#ff9397;--orange:#ffc686;--orange-soft:#48321e;--purple:#b9afff;--accent:#63f0d0;--shadow:none}
+    body{font-variant-numeric:tabular-nums;line-height:1.48;letter-spacing:-.018em}
+    .app{width:min(100%,1120px)}
+    .app [hidden]{display:none!important}
+    main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+    .header{min-height:60px;align-items:center;background:#091320f5;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:grid;grid-template-columns:1fr auto;gap:4px}
+    .brand{font-size:1.06rem;letter-spacing:-.04em}
+    .cycle-nav{display:none;justify-content:center}
+    .app:has(#asset-section:not([hidden])) .cycle-nav{display:flex;grid-column:1/-1;grid-row:2}
+    .app:has(#asset-section:not([hidden])) .brand{visibility:hidden}
+    .cycle-nav button{width:44px;height:44px}
+    .header-sync{border:0;background:none;padding:0 2px;min-height:44px;grid-column:2;grid-row:1;font-size:.96rem;letter-spacing:.04em}
+    .header-sync b{font-weight:650}
+    #sync-info{position:absolute;right:12px;top:calc(50px + env(safe-area-inset-top));padding:14px;background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:12px;font-size:.82rem;box-shadow:0 12px 28px #0006}
+    .bottom-nav{width:min(100%,1120px);background:#0e1d2ff7;padding-inline:5px;box-shadow:0 -6px 18px #040b1450}
+    .bottom-nav a{font-size:clamp(.68rem,3.15vw,.87rem);color:var(--muted);min-height:46px;letter-spacing:-.04em}
+    .bottom-nav a[aria-current=page]{color:var(--accent);background:#16343d;box-shadow:inset 0 2px #56dfc6}
+    .app a:not([data-nav]){color:var(--blue)}
+    button,input,select,textarea,dialog{color:var(--text)}
+    #home{max-width:1100px;margin:auto}
+    .planner{display:grid;gap:20px;align-items:start;margin:6px auto 0}
+    .planner section,.planner aside{min-width:0}
+    .planner h2{margin:0 0 12px;font-size:1.01rem;font-weight:700}
+    .planner p{margin:5px 0;font-size:.8rem;color:var(--muted)}
+    .today-panel{background:linear-gradient(125deg,#122942,#0f2035);border-radius:20px;padding:19px 16px;border:1px solid #294662}
+    .today-panel h2{font-size:1.55rem;letter-spacing:-.055em;margin:2px 0 18px}
+    .today-panel .daytag{font-size:.82rem;color:var(--accent);font-weight:700}
+    .planner .slot{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:baseline;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:.92rem;overflow-wrap:anywhere;text-decoration:none}
+    .slot time{color:var(--muted);font-size:.8rem}
+    .slot strong{font-weight:600}
+    .today-panel .slot{font-size:1.05rem;padding:16px 0}
+    .slot.active strong,.slot.active time,.planner .active{color:var(--accent)}
+    .slot em{margin-left:7px;color:var(--accent);font-size:.73rem;font-style:normal}
+    .planner details>summary{min-height:44px;cursor:pointer;font-size:.84rem;padding:10px 0;color:var(--muted);display:block}
+    .planner summary::after{content:"＋";float:right;font-size:1rem}
+    .planner details[open]>summary::after{content:"−"}
+    .past .slot{color:var(--muted)}
+    .week-strip,.note-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:10px}
+    .planner button,#reports .week-strip button{padding:6px 0;border:0;border-radius:10px;background:transparent;color:var(--muted);min-height:44px;font-size:.82rem}
+    .week-strip button{display:grid;gap:3px;justify-items:center;font-size:.76rem}
+    .week-strip b{font-size:.95rem;color:var(--text)}
+    .week-strip small{font-size:.68rem;min-height:1em}
+    .week-strip .is-today b{color:var(--accent)}
+    .planner button[aria-pressed=true],#reports .week-strip button[aria-pressed=true]{background:#18364b;color:var(--text);box-shadow:inset 0 -2px #66cfda}
+    .note-tabs{grid-template-columns:repeat(3,1fr);background:var(--surface);border-radius:10px}
+    .planner .subtle{font-size:.75rem;line-height:1.7}
+    .planner a.action-link{display:block;padding:12px 0;border-top:1px solid var(--line);font-size:.88rem;text-decoration:none}
+    .planner .block{padding:2px 4px}
+    .planner .month-list{border-top:1px solid var(--line);padding-top:17px}
+    #agenda,#loans,[data-view=insurance]{max-width:820px;margin:auto}
+    #asset-section{max-width:960px;margin:auto;scroll-margin-top:120px}
+    #asset-section [id]{scroll-margin-top:125px}
+    @media(min-width:780px){
+      main{padding-inline:24px}
+      .planner{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr);gap:26px 34px}
+      .planner .today-panel{padding:26px;min-height:245px}
+      .planner .month-list{grid-column:1;grid-row:2}
+      .planner .memo-panel{grid-column:2;grid-row:2}
+      .app:has(#asset-section:not([hidden])) .header{grid-template-columns:1fr auto 1fr}
+      .app:has(#asset-section:not([hidden])) .cycle-nav{grid-column:2;grid-row:1}
+      .app:has(#asset-section:not([hidden])) .header-sync{grid-column:3}
+      .app:has(#asset-section:not([hidden])) .brand{visibility:visible}
+    }
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+.pocket{display:flex;align-items:center}.balance-toggle,.pocket-add,.role-tabs button{background:none;font:inherit;color:inherit;border:none;cursor:pointer;min-height:44px}
+.balance-toggle{text-align:left;padding:0;flex:1;min-width:0}.pocket-add{font-size:1.4rem;width:44px;color:var(--green)}
+.role-tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft);border-radius:12px;margin-bottom:12px}.role-tabs button{font-size:.83rem;border-radius:12px}.role-tabs [aria-pressed=true]{background:var(--green-soft);color:var(--green)}
+#pocket-detail,.contracts details{padding:10px;background:var(--surface);border-radius:12px;margin-block:7px}.contracts summary,#pocket-detail summary{cursor:pointer;font-weight:600;padding:12px 0;font-size:.9rem}
+#loan-body .point,#stock-section .point,.contracts .point,#living-observed .point{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:.84rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#loan-body small,#stock-section small,.contracts small,#living-observed small{flex-basis:100%;color:var(--muted);line-height:1.55;font-size:.76rem}
+#reports{display:grid;gap:12px;margin:10px 0;align-items:start}
+#reports section{min-width:0;padding:16px;background:var(--surface);border-radius:16px}
+#reports h2{font-size:1.05rem;margin:0 0 12px}
+#reports p,#reports small{font-size:.8rem;overflow-wrap:anywhere}
+#reports .week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#reports .week-strip button{min-width:0;min-height:64px;padding:3px 0}
+#reports .week-strip small{font-size:.67rem}
+#reports details{border-top:1px solid var(--line)}
+#reports summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;cursor:pointer;min-height:48px;font-size:.8rem}
+#reports summary small{max-width:8em;word-break:keep-all;text-align:right;color:var(--accent)}
+#reports time{font-variant-numeric:tabular-nums}
+#reports details div,.report-request{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:7px 0;font-size:.82rem}
+.report-request{border-top:1px solid var(--line)}
+.report-request small,#reports details div span{color:var(--muted)}
+#agenda>details>summary{cursor:pointer;min-height:44px;padding:12px;font-size:.88rem}
+@media(min-width:780px){#reports{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+</style>
 </head>
 <body>
   <div class="app">
@@ -300,13 +387,19 @@
         <h1 aria-live="polite">12월 10일 명세서</h1>
         <button id="next-cycle" type="button" aria-label="다음 결제월 보기">›</button>
       </nav>
-      <strong class="agenda-title">일정</strong>
-      <span id="sync-status" class="header-sync" data-state="error" title="맥 집계 시각(한국 시간) · 일정, 할 일, 예약 기준"><span><b>연결 확인 중</b><small>대기 중</small></span><i class="sync-dot" aria-hidden="true"></i></span>
+      <strong class="brand" id="view-title">오늘의 일정</strong>
+      <button type="button" id="sync-status" class="header-sync" data-state="error" aria-expanded="false" aria-controls="sync-info"><b>—</b></button>
+      <div id="sync-info" hidden></div>
     </header>
     <main>
       <div id="offline-note" class="offline">오프라인 모드입니다. 현재 입력한 내용은 다른 사용자와 공유되지 않으며 새로고침하면 사라질 수 있습니다.</div>
       <div data-view="home" id="home">
-        <section aria-label="오늘 요약"><div class="section-head"><h2>오늘</h2><a class="review-link" href="#agenda">일정 전체 보기</a></div><div id="agenda-brief"></div></section>
+        <div id="agenda-brief"></div>
+      </div>
+      <div data-view="assets" id="asset-section" hidden>
+        <section id="summary" class="summary" aria-label="핵심 현황"></section><div id="pocket-detail" hidden></div>
+        <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
+        <section id="card-list" class="card-list"></section>
         <section id="review-section" class="home-section">
           <div class="section-head"><h2>확인할 일</h2><span id="review-caption"></span></div>
           <div id="review-list"></div>
@@ -325,6 +418,48 @@
           <h2>최근 처리</h2>
           <p id="latest-reference" aria-live="polite">최근 반영 기록 확인 중</p>
         </section>
+        <h2 id="additional-title" class="additional-title">추가정보</h2>
+        <section class="additional-box" aria-labelledby="additional-title">
+          <details class="update-box benefits" id="card-benefits">
+            <summary><span><h2>카드 혜택</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="update-body"><div id="benefit-list" class="benefit-list"></div></div>
+          </details>
+          <details class="update-box" id="toss-section" hidden>
+            <summary><span><h2>토스 용돈·생활비</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+            <div class="update-body" id="toss-account" hidden></div>
+          </details>
+          <details class="update-box" id="living-analysis-section">
+            <summary><span><h2>생활비 사용 분석</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+            <div id="living-observed" class="update-body"></div><div class="update-body living-analysis" id="living-analysis"></div>
+          </details>
+        </section>
+      </div>
+      <div data-view="insurance" hidden>
+      <details class="update-box" id="insurance-section">
+        <summary><span><h2>보험</h2><small>가족별 계약과 납부</small></span><span class="toggle" aria-hidden="true"></span></summary>
+        <div class="update-body">
+          <div class="role-tabs" id="members"></div><p id="insurance-period" class="detail-title"></p>
+          <div id="insurance-info" class="contracts"></div>
+        </div>
+      </details>
+      </div>
+      <div data-view="loans" id="loans" hidden>
+      <details class="update-box" id="loan-section" open>
+        <summary><h2>대출</h2><span class="toggle"></span></summary>
+        <div class="update-body" id="loan-body">본인 전용 자료 연결 대기</div>
+      </details>
+      <details class="update-box" id="savings-section">
+        <summary><span><h2>저축·투자</h2></span><span class="toggle" aria-hidden="true"></span></summary>
+        <div class="update-body" id="stock-section"><p class="detail-title">본인 전용 자료 연결 대기</p></div>
+      </details>
+      </div>
+      <div data-view="agenda" id="agenda" hidden>
+        <div id="reports"></div>
+        <p id="agenda-status" class="home-status" role="status"></p>
+        <details class="update-box"><summary>일정·메모·예약 전체 상태</summary><div id="agenda-list"></div></details>
+        <div class="section-head" id="agenda-inbox"><h2>확인할 메일</h2><a href="#gmail-home" class="review-link">메일 처리</a></div>
+        <div id="agenda-mail" class="review-card"></div>
+        <details class="update-box"><summary>메일 연결 및 개별 처리</summary>
         <section id="gmail-home" class="update-box private-inbox home-section" aria-labelledby="gmail-home-title">
           <div class="gmail-header">
             <h2 id="gmail-home-title">확인할 메일</h2>
@@ -351,74 +486,12 @@
             <p class="gmail-feedback">Gmail 정보는 이 화면의 조회와 사용자가 선택한 메일 처리에만 사용합니다. 직접 연결은 메모리에서만 유지합니다. 전체 연결 해제는 직접 연결과 이 기기의 개인 동기화를 함께 종료합니다. 일정·할 일·예약 요약은 본인 연결에서만 표시합니다. 연결 유지 시 이 브라우저에 Firebase 로그인이 유지되며 최근 30일간 미확인 메일의 제목·요약·수신 시각·메시지 ID가 본인 전용 경로에 동기화됩니다. 확인을 누르면 맥 Mail에서 읽음으로 처리합니다. <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noopener noreferrer">Google Workspace 데이터 정책 및 제한적 사용 준수</a></p>
           </details>
         </section>
+        </details>
         <details class="update-box private-inbox gmail-import home-section">
           <summary><span id="private-inbox-title">개인 자료 가져오기</span><span class="toggle" aria-hidden="true"></span></summary>
           <div id="private-inbox-body"></div>
         </details>
-      </div>
-      <div data-view="assets" id="asset-section" hidden>
-        <section id="summary" class="summary" aria-label="핵심 현황"></section>
-        <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
-        <section id="card-list" class="card-list"></section>
-        <h2 id="additional-title" class="additional-title">추가정보</h2>
-        <section class="additional-box" aria-labelledby="additional-title">
-          <details class="update-box benefits" id="card-benefits">
-            <summary><span><h2>카드 혜택</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-            <div class="update-body"><div id="benefit-list" class="benefit-list"></div></div>
-          </details>
-          <details class="update-box" id="toss-section" hidden>
-            <summary><span><h2>토스 용돈·생활비</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-            <div class="update-body" id="toss-account" hidden></div>
-          </details>
-          <details class="update-box" id="living-analysis-section">
-            <summary><span><h2>생활비 사용 분석</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-            <div class="update-body living-analysis" id="living-analysis"></div>
-          </details>
-        </section>
-      </div>
-      <div data-view="insurance" hidden>
-      <details class="update-box" id="insurance-section">
-        <summary><span><h2>보험</h2><small>본인 · 첫째</small></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body">
-          <p id="insurance-period" class="detail-title"></p>
-          <div id="insurance-info"></div>
-          <details class="insurance-child">
-            <summary>첫째 보험</summary>
-            <div id="insurance-child-info"></div>
-          </details>
-        </div>
-      </details>
-      </div>
-      <div data-view="loans" id="loans" hidden>
-      <details class="update-box" id="loan-section">
-        <summary><span><h2>대출</h2><small>2027.01.25 실행 예정 · 월 1,604,375원 예상</small></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body">
-          <h3 class="detail-title">신한은행 아파트 집단잔금대출</h3>
-          <div class="point" data-loan-start="2027-01-25"><span>실행 예정일</span><strong>2027년 1월 25일</strong><small>실행 전후 실제 약정과 납부 조건 확인 예정</small></div>
-          <div class="point"><span>최초 원금</span><strong>425,000,000원</strong><small>신청액 기준 · 실제 잔액 미확인</small></div>
-          <div class="point"><span>적용 금리</span><strong>연 4.53% 예상</strong><small>최종 적용 금리 미확정</small></div>
-          <div class="point"><span>월납부액</span><strong>1,604,375원 예상</strong><small>1년 거치 가정 · 원금 0원, 이자만 납부하는 기준</small></div>
-          <div class="point"><span>납부 상태</span><strong>확인 대기</strong><small>첫 납부일과 실제 납부액 미확인</small></div>
-          <div class="point"><span>아파트 취득 총액</span><strong>629,550,000원</strong><small>취득세·등기비용·중도금 이자 별도</small></div>
-          <div class="point"><span>기납부 계약금</span><strong>57,570,000원</strong><small>취득 총액에 포함</small></div>
-          <h3 class="detail-title" id="loan-progress-label">원금 상환 진행률</h3>
-          <div class="benefit-progress">
-            <div role="progressbar" aria-labelledby="loan-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
-            <small>0% · 0원 / 425,000,000원 · 실행 전 기준</small>
-          </div>
-        </div>
-      </details>
-      <details class="update-box" id="savings-section">
-        <summary><span><h2>저축·투자</h2></span><span class="toggle" aria-hidden="true"></span></summary>
-        <div class="update-body" id="stock-section"><p class="detail-title">등록된 저축·투자 정보가 없습니다.</p></div>
-      </details>
-      </div>
-      <div data-view="agenda" id="agenda" hidden>
-        <a href="#agenda-inbox" class="review-link">확인할 메일로 이동</a>
-        <p id="agenda-status" class="home-status" role="status"></p>
-        <div id="agenda-list"></div>
-        <div class="section-head" id="agenda-inbox"><h2>확인할 메일</h2><a href="#gmail-home" class="review-link">메일 처리</a></div>
-        <div id="agenda-mail" class="review-card"></div>
+
       </div>
     </main>
     <nav class="bottom-nav" aria-label="대시보드 메뉴">
@@ -426,7 +499,7 @@
       <a href="#asset-section" data-nav="assets">자산</a>
       <a href="#insurance-section" data-nav="insurance">보험</a>
       <a href="#loan-section" data-nav="loans">대출·저축</a>
-      <a href="#agenda" data-nav="agenda">일정</a>
+      <a href="#agenda" data-nav="agenda">보고·예약</a>
     </nav>
     <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
       <form id="entry-edit-form">
@@ -1099,11 +1172,107 @@
       return SEOUL_DATE.format(date).slice(5).replace("-",".")+".("+SEOUL_WEEKDAY.format(date)+") "+SEOUL_TIME.format(date);
     }
     function renderHeader(event,bounds){
-      document.title=billingLabel(activeCycle)+" 명세서";
-      document.querySelector(".header h1").textContent=document.title;
+      document.title="관리 대시보드";
+      document.querySelector(".header h1").textContent=billingLabel(activeCycle)+" 명세서";
       document.getElementById("previous-cycle").disabled=activeCycle<=bounds.first;
       document.getElementById("next-cycle").disabled=activeCycle>=bounds.last;
       document.getElementById("offline-note").classList.toggle("show",syncState==="offline"||syncState==="error");
+    }
+    let brief=null,accounts=null,profileTimer,member=0;
+    const money=n=>Number.isFinite(n)?won(n):"미확인";
+    function accountLine(account){
+      const b=account?.balance;
+      if(account?.balanceConflict)return ["확인 필요","동시 잔액 불일치"];
+      if(!Number.isSafeInteger(b?.value)||b.value<0||!Number.isSafeInteger(b.at)||b.at<1e12||b.at>Date.now())return ["—","마지막 잔액 미확인"];
+      const prior=(account.concurrentAt??account.pendingAt??account.deposit?.at)>b.at;
+      return [money(b.value),(prior?"입금 전 · ":"")+new Date(b.at+32400000).toISOString().slice(0,19).replace("T"," ")+" 수신"];
+    }
+    function pocketPanel(){
+      const detail=document.getElementById("pocket-detail"),card=make("article","summary-card pocket");
+      const toggle=make("button","balance-toggle"),plus=make("button","pocket-add","＋");
+      const [amount,stamp]=accountLine(accounts?.allowance);
+      toggle.append(make("span","summary-label","내 용돈 잔액  ›"),make("strong","summary-value",amount),
+        make("small","summary-note",stamp+(brief?" · 월 기준 "+money(brief.monthly):"")));
+      toggle.setAttribute("aria-expanded",String(!detail.hidden));
+      toggle.setAttribute("aria-controls",detail.id);
+      toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute("aria-expanded",String(!detail.hidden))};
+      plus.setAttribute("aria-label","용돈 수기 등록 · 저장 제한 안내");
+      plus.onclick=()=>{detail.hidden=false;toggle.setAttribute("aria-expanded","true");detail.querySelector("p").focus()};
+      card.append(toggle,plus);
+      const hint=make("p","detail-title","수기 추가는 본인 전용 저장 권한이 필요합니다. 기존 내역 편집은 잔액에 영향을 주지 않습니다.");
+      hint.tabIndex=-1;
+      detail.replaceChildren(hint,make("h3","detail-title","선택 회차 · 토스 체크와 교통·환급"));
+      if(showsCard("tossbank",activeCycle))detail.append(detailsFor(CARDS.find(c=>c.id==="tossbank")));
+      else detail.append(make("p","detail-title","이 회차에 확인된 내역 없음"));
+      const old=activeCycle<currentBillingCycle(SEOUL_DATE.format(new Date()))&&showsCard("kbank",activeCycle);
+      if(old){
+        const past=make("details");past.append(make("summary","","이전 교통비 기록"),detailsFor(CARDS.find(c=>c.id==="kbank")));detail.append(past);
+      }
+      return card;
+    }
+    function point(host,key,value,note){
+      const box=make("div","point");
+      box.append(make("span","",key),make("strong","",value??"미확인"));
+      if(note)box.append(make("small","",note));
+      host.append(box);
+    }
+    function paintBrief(){
+      const loans=document.getElementById("loan-body"),saving=document.getElementById("stock-section");
+      delete loans.dataset.loanStart;
+      for(const host of [loans,saving])host.replaceChildren(make("p","detail-title","본인 전용 자료 연결 대기"));
+      if(!brief)return;
+      const {loan:l,funds,stocks,quotes:q,asOf}=brief;
+      loans.replaceChildren(make("h3","detail-title","현재 · 신한 중도금대출"));
+      point(loans,"현재 원금·금리","확정 자료 미확인",l.reference&&l.referenceRate?"참고 추정 "+money(l.reference)+" · 연 "+l.referenceRate+"%":"");
+      point(loans,"이자",l.confirmedInterest?"납부 확인":"미확인",l.confirmedInterest?l.confirmedInterest+" 사용자 확인 · 추가 정산 예상":"");
+      loans.append(make("h3","detail-title","예정 · 집단 주택담보대출"));
+      if(l.plan)loans.dataset.loanStart=l.plan;
+      point(loans,l.plan||"실행일 미정",money(l.principal),"신청액 · 실행 미확인, 현재 부채에서 제외");
+      point(loans,"신청 당시 예상",l.rate?"연 "+l.rate+"%":"미확인",l.base&&l.spread?"신잔액 COFIX "+l.base+"% + 우대 후 "+l.spread+"%p":"");
+      point(loans,"상환 계획",l.years+"년 · "+l.grace+"년 거치","거치 후 원리금균등 · 실제 납부일 미확인");
+      point(loans,"우대 관리 · 적용 미확인","월 이체 "+money(l.transfer),"월 적금 "+money(l.deposit)+" · 직전 3개월 신한카드 "+money(l.spending));
+      point(loans,"취득 총액",money(l.total),"기납부 계약금 "+money(l.paid));
+      saving.replaceChildren(make("h3","detail-title","본인 저축 · 이자 제외"));
+      for(const f of funds){
+        point(saving,f.title+" · "+(f.principal?"원금":"확인 잔액"),money(f.principal??f.balance),
+          [f.asOf+" 기준",f.round+"회차","월 "+money(f.monthly),f.start+" 가입",f.rate?"연 "+f.rate+"%":null,f.end?f.end+" 만기":null].filter(Boolean).join(" · "));
+      }
+      point(saving,"군인공제회","미확인");
+      saving.append(make("h3","detail-title","해외 주식·ETF · "+asOf+" 수량 기준"));
+      let total=0,n=0;
+      for(const s of stocks){
+        const price=!s.candidate&&q?.usd?.[s.symbol];
+        const known=price>0&&q.krwPerUsd>0&&!!q.date;
+        if(known){n++;total+=s.qty*price*q.krwPerUsd}
+        point(saving,(s.candidate?"후보 ":"")+s.symbol,"약 "+s.qty+"주",s.candidate?"종목 미확정 · 합산 제외":known?"USD "+price+" · 약 "+money(Math.round(s.qty*price*q.krwPerUsd)):"USD 시세 미확인");
+      }
+      point(saving,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기",n?q.date+" · USD 1 = "+q.krwPerUsd+"원 · 확인분만":"동일 기준일 시세·환율 필요");
+    }
+    function acceptBrief(value){
+      clearTimeout(profileTimer);
+      const age=Date.now()-value?.checkedAt;
+      brief=value?.version===1&&Number.isSafeInteger(value.checkedAt)&&age>=-60000&&age<480000&&value.loan&&Array.isArray(value.stocks)&&Array.isArray(value.funds)&&[0,1].every(i=>Array.isArray(value.policies?.[i]))?value:null;
+      if(brief)profileTimer=setTimeout(()=>{acceptBrief(null);window.refreshMilestones?.()},480000-age);
+      try{paintBrief();renderInsurance();renderSummary()}catch{if(brief)acceptBrief(null)}
+    }
+    if(typeof window!=="undefined"&&typeof document!=="undefined"){
+    window.ownerBrief=acceptBrief;
+    window.ownerBalances=value=>{
+      accounts=value;renderSummary();
+      const box=document.getElementById("living-observed");box.replaceChildren();
+      const a=value?.living;
+      if(a){
+        const [amount,stamp]=accountLine(a);
+        point(box,"생활비 통장 · 마지막 확인 잔액",amount,stamp);
+        point(box,"입금 · 소비 집계 제외",a.pendingAt||a.concurrentAt?"확인 필요":money(a.deposit?.amount),"아래는 등록된 생활비 장부 기준 · 카드 연결 미확인");
+      }
+    };
+    function discardExpired(){
+      if(brief&&Date.now()-brief.checkedAt>=480000){acceptBrief(null);window.refreshMilestones?.()}
+      if(accounts&&Date.now()-accounts.checkedAt>=480000)renderTossAccount(null);
+    }
+    window.addEventListener("pageshow",discardExpired);
+    document.addEventListener("visibilitychange",discardExpired);
     }
     function summaryCard(label,value,note,className){
       var box=make("article","summary-card "+(className||""));
@@ -1129,7 +1298,6 @@
       var hasMm=hasBillingAmount("hyundai_mine",activeCycle);
       var hasShinhan=hasBillingAmount("shinhan",activeCycle);
       var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
-      var hasPocket=["shinhan","hyundai_mine","tossbank","kbank"].some(id=>showsCard(id,activeCycle)&&hasBillingAmount(id,activeCycle));
       var archived=activeCycle<BILLING_CYCLE;
       var mom=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mom"));
       var samsung=cardPaymentDue(CARDS.find(card=>card.id==="samsung"));
@@ -1151,7 +1319,7 @@
         ["신한카드",hasShinhan?signedWon(shinhan):"—"],
         ["내 카드 합계",hasMm||hasShinhan?signedWon(mm+shinhan):"—"]
       ]);
-      var pocket=pocketAmount(activeCycle);
+
       var count=unresolved().length;
       var answer=make("button","summary-answer"+(count?"":" clear")); answer.type="button";
       answer.setAttribute("aria-controls","review-section");
@@ -1161,9 +1329,7 @@
         total,
         mine,
         summaryCard("엄마 카드",hasMom?signedWon(mom):"—","현대 MM","card-totals"),
-        summaryCard("내 용돈 사용금",hasPocket?signedWon(pocket):"—",archived?"등록된 금액만":activeCycle>=TOSS_DEFAULT_CYCLE?
-          "신한 · 내 MM · 토스뱅크"+(showsCard("kbank",activeCycle)?" · 기존 케이뱅크 교통비":""):
-          "신한 · 내 MM · 케이뱅크 교통비","pocket"),
+        pocketPanel(),
         answer
       );
     }
@@ -1219,6 +1385,7 @@
         money.append(make("small","","환급 예정 · "+item.paymentDate.slice(5).replace("-",".")));
       }
       li.append(make("time","",item.date||""),make("span","",item.detail||item.merchant||"확인 필요"),money);
+      if(item.cardId==="tossbank")li.children[1].append(make("small","summary-note",item.recordType==="cashback"?"환급":item.recordType==="scheduled_debit"?"교통":item.source==="manual"?"수기":item.source==="toss-push"?"앱 알림":"체크카드 · 출처 확인 필요"));
       appendEditButton(li,item);
       return li;
     }
@@ -1317,7 +1484,7 @@
       var host=document.getElementById("card-list"); var openIds=new Set(Array.from(host.querySelectorAll("details[open]")).map(function(node){return node.dataset.cardId;})); host.replaceChildren();
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var checks=statementChecks();
-      CARDS.filter(card=>showsCard(card.id,activeCycle)).forEach(function(card){
+      ["naver","hyundai_mom","hyundai_mine","samsung","shinhan","living"].map(id=>CARDS.find(c=>c.id===id)).forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.name));
         var amount=cardPaymentDue(card), value=make("span","card-value");
@@ -1340,7 +1507,7 @@
           amountLine.append(due);
         }
         var note=card.note||card.point||"";
-        if(card.id==="living") note=livingLedger(activeCycle).recorded?"잔액 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
+        if(card.id==="living") note=livingLedger(activeCycle).recorded?"예산 잔여 "+signedWon(livingLedger(activeCycle).balance)+" · 월 예산 80만원":"생활비 미등록";
         var spend=card.id==="naver"?naverBenefitSpend(month):card.performance?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver") note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.performance) note=card.performance.label+" "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
@@ -1366,11 +1533,12 @@
           box.append(make("h3","review-main",item.name+" · 명세서 확인 필요"));
           box.append(make("p","review-question",period+(item.scope==="card"?" · 카드 내역 대조":" · 귀속 또는 비교 범위 확인")));
           if(item.scope==="card"&&item.cycle){
-            var link=make("a","review-link","해당 회차 카드 보기"); link.href="#card-list";
+            var link=make("a","review-link","해당 회차 카드 보기"); link.href=["tossbank","kbank"].includes(item.cardId)?"#pocket-detail":"#card-list";
             link.addEventListener("click",function(){
               viewedCycle=item.cycle; renderBillingView(latestReference());
               var detail=document.querySelector('#card-list details[data-card-id="'+item.cardId+'"]');
               if(detail) detail.open=true;
+              else if(["tossbank","kbank"].includes(item.cardId)){document.getElementById("pocket-detail").hidden=false;renderSummary();}
             });
             box.append(link);
           }
@@ -1442,7 +1610,7 @@
     }
     function renderUpcoming(){
       var today=SEOUL_DATE.format(new Date()), month=today.slice(0,7), cycle=currentBillingCycle(today);
-      var loanDate=document.querySelector("[data-loan-start]").dataset.loanStart;
+      var loanDate=document.querySelector("[data-loan-start]")?.dataset.loanStart;
       var lifeDate=(today.slice(8)<="10"?month:shiftMonth(month,1))+"-10";
       var upcoming=[];
       var cardDue=CARDS.filter(card=>!card.excludeFromBill).reduce((sum,card)=>sum+cardPaymentDue(card,cycle),0);
@@ -1524,6 +1692,7 @@
         if(link.dataset.nav===view) link.setAttribute("aria-current","page");
         else link.removeAttribute("aria-current");
       });
+      document.getElementById("view-title").textContent=({home:"오늘의 일정",assets:"자산",insurance:"보험",loans:"대출·저축",agenda:"보고·예약"})[view];
       var disclosure=target?.closest("details");
       if(disclosure) disclosure.open=true;
       requestAnimationFrame(function(){
@@ -1615,7 +1784,7 @@
     function renderLivingAnalysis(){
       var host=document.getElementById("living-analysis"), budget=LIVING_EXPENSE.budget;
       var table=make("table","living-table"), head=make("thead"), names=make("tr"), body=make("tbody");
-      ["결제월","생활비 소비","계좌 잔액"].forEach(function(name){
+      ["결제월","생활비 소비","예산 잔여"].forEach(function(name){
         var cell=make("th","",name); cell.scope="col"; names.append(cell);
       });
       head.append(names); table.append(make("caption","","결제월별 생활비 · 월 "+won(budget)+" 예산"),head,body);
@@ -1637,7 +1806,7 @@
         body.append(row);
       });
       var selected=livingLedger(activeCycle);
-      host.replaceChildren(table,make("p","detail-title","저축·정산 등은 소비 집계에서 제외하고 계좌 잔액에만 반영합니다."),
+      host.replaceChildren(table,make("p","detail-title","저축·정산 등은 소비 집계에서 제외하고 장부 잔여액에만 반영합니다."),
         make("h3","detail-title",billingLabel(activeCycle)+" 결제분 · 항목별 사용액"));
       if(!selected.entries.length){
         host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 결제월에 등록된 생활비 내역이 없습니다."));
@@ -1695,7 +1864,16 @@
       return {paid:paid,total:total,label:label,remaining:remaining};
     }
     function renderInsurance(){
-      var own=document.getElementById("insurance-info"), child=document.getElementById("insurance-child-info");
+      const own=document.getElementById("insurance-info"),tabs=document.getElementById("members");
+      const opened=new Set([...own.querySelectorAll("details[open]")].map(d=>d.dataset.policy));
+      tabs.replaceChildren();own.replaceChildren();
+      document.getElementById("insurance-period").textContent="";
+      if(!brief){member=0;own.append(make("p","detail-title","본인 전용 자료 연결 대기"));return}
+      ["본인","첫째","둘째","배우자"].forEach((label,i)=>{
+        const button=make("button","",label);button.setAttribute("aria-pressed",String(i===member));
+        button.onclick=()=>{member=i;renderInsurance()};tabs.append(button);
+      });
+      if(member>=2){own.append(make("p","detail-title",member===2?"미가입":"관리 대기"));return}
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var items=billingItems("naver",activeCycle), used=new Set();
       var scheduled=activeCycle>BILLING_CYCLE?naverSchedulePayments(items,month):null;
@@ -1708,48 +1886,25 @@
         return {expense:expense,amount:payment.amount,status:status,checked:payment.checked};
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
-      var ownMonthly=SHINHAN_LIFE_PREMIUM+medical.expense.amount+driver.expense.amount;
-      var today=SEOUL_DATE.format(new Date()), currentMonth=today.slice(0,7);
-      var lifeDue=month+"-10";
-      var lifeThrough=shiftMonth(currentMonth,today.slice(8)<"10"?-1:0);
-      var lifeProgress=scheduledPremiumProgress("2032-11",month<lifeThrough?month:lifeThrough,"일정 기준");
-      var lifeStatus=month>"2032-11"?{tone:"paid",text:"납입 종료"}:
-        lifeDue<=today?{tone:"paid",text:"10일 납부 완료"}:{tone:"pending",text:"10일 이체 예정"};
-      var life=insurancePolicy("신한라이프 BigLife 종신보험","월 "+won(SHINHAN_LIFE_PREMIUM),
-        lifeStatus,"2032.11 납입 종료",lifeProgress);
-      var medicalCurrentCycle=shiftMonth(currentMonth,1)+"-10";
-      var medicalCurrentPaid=month===currentMonth&&medical.checked;
-      if(month>currentMonth){
-        var currentItems=billingItems("naver",medicalCurrentCycle);
-        var currentSchedule=medicalCurrentCycle>BILLING_CYCLE?naverSchedulePayments(currentItems,currentMonth):null;
-        medicalCurrentPaid=fixedPayment(medical.expense,currentMonth,medicalCurrentCycle,currentItems,new Set(),currentSchedule).checked;
-      }
-      var medicalThrough=month<currentMonth?month:medicalCurrentPaid?currentMonth:shiftMonth(currentMonth,-1);
-      var remaining=Math.max(0,((2029-Number(month.slice(0,4)))*12)+6-Number(month.slice(5)));
-      if(month<"2024-07") remaining=60;
-      var total=make("div","insurance-total");
-      total.append(make("span","","본인 월"),make("strong","",won(ownMonthly)),
-        make("small","","첫째 포함 "+won(ownMonthly+first.expense.amount)));
-      var driverProgress=month>="2026-04"?driverPremiumProgress(driver.expense,month):{paid:driver.checked?1:0,total:1,label:"이달 확인"};
-      driverProgress.remaining=remaining;
-      own.replaceChildren(
-        total,
-        life,
-        insurancePolicy("한화 通하나로 통합보험","월 "+won(medical.amount),
-          medical.status,"2030.04 기본 납입 종료",
-          scheduledPremiumProgress("2030-04",medicalThrough,"기본계약 일정"),"실손 갱신 2028.04.02 · 갱신 후 납입 계속"),
-        insurancePolicy("한화 운전자보험","월 "+won(driver.amount),
-          driver.status,"2029.07.01 만기",driverProgress),
-        insurancePolicy("삼성화재 자동차보험","연 "+won(1125930),
-          {tone:"paid",text:"2026.03.23 연납 완료"},"2027.03.23 만기"),
-        insurancePolicy("동양생명 암보험","",
-          {tone:"paid",text:"납입 종료"},"2071.07.18 만기")
-      );
-      child.replaceChildren(
-        insurancePolicy("현대해상 굿앤굿·실손","월 "+won(first.amount),
-          first.status,"실손 갱신 2027.06.30",null,
-          "굿앤굿 "+won(58310)+" · 실손 "+won(17060))
-      );
+      const policies=brief.policies[member];
+      const premiums=policies.filter(c=>c.monthly>0);
+      if(premiums.length)point(own,"확인 월 보험료",money(premiums.reduce((sum,c)=>sum+c.monthly,0)),"계약 기준 · 일시납 제외 · 현재 효력과 지급 내역 미확인");
+      if(member===1)point(own,"합산 카드 납부",first.status.text,money(first.amount)+" · 개별 분할 미확인");
+      policies.forEach((c,i)=>{
+        const d=make("details");d.dataset.policy=member+"-"+i;d.open=opened.has(d.dataset.policy);
+        d.append(make("summary","",c.label+" 보험 · "+(c.monthly?"월 "+money(c.monthly):c.once?"일시납 "+money(c.once):"보험료 미확인")));
+        point(d,"가입",c.start,"만기 "+(c.end||"미확인"));
+        point(d,"보장",c.coverage,"갱신 "+(c.renew||"미확인"));
+        const match=member===0?({2:medical,3:driver})[i]:null;
+        point(d,"납부",match?match.status.text:"개별 납부 미확인",c.term||"납입 조건 미확인");
+        if(match)point(d,"선택 회차",money(match.amount),match.checked?"카드 결제 확인":"납부 증빙 대기");
+        if(match===driver&&month>="2026-04"){
+          const progress=driverPremiumProgress(driver.expense,month);
+          point(d,"납입 진행",progress.paid+" / "+progress.total,progress.label);
+        }
+        point(d,"보험금 지급","미확인");
+        own.append(d);
+      });
     }
     function renderBillingView(event){
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
@@ -1972,7 +2127,7 @@
     document.addEventListener("toggle",function(event){
       var current=event.target; if(!(current instanceof HTMLDetailsElement)||!current.open) return;
       var panel=current.closest("[data-view]");
-      if(!panel) return;
+      if(!panel||current.closest("#reports")) return;
       panel.querySelectorAll("details[open]").forEach(function(details){
         if(details!==current&&!details.contains(current)) details.open=false;
       });
@@ -2670,11 +2825,13 @@
   <script>
   function renderTossAccount(data,host=document.getElementById("toss-account")){
     host.replaceChildren();
+    if(typeof window!=="undefined")window.ownerBalances?.(null);
     host.hidden=true;
     const section=host.closest("details");
     if(section)section.hidden=true;
     if(data?.version!==2||!Number.isSafeInteger(data.checkedAt)||data.checkedAt>Date.now()+60000||
        Date.now()-data.checkedAt>8*60000||!data.allowance||!data.living)return;
+    if(typeof window!=="undefined")window.ownerBalances?.(data);
     if(section)section.hidden=false;
     const time=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
     const valid=(n)=>Number.isSafeInteger(n)&&n>=0;
@@ -2729,20 +2886,229 @@ function setupAgenda(){
     const cutoff=Math.floor((now+12600000)/86400000)*86400000-16200000;
     return Number.isFinite(at)&&at>=cutoff&&at<=now;
   }
+  let selectedDay=null,selectedGroup="work",weekStart=null,lastSuccess=NaN;
+  const DAY=86400000,local=ms=>new Date(ms+32400000).toISOString(),clock=ms=>local(ms).slice(11,19);
+  const dateTag=ms=>local(ms).slice(5,10).replace("-","/"),days="일월화수목금토";
+  let reportWeek=null,reportDay=null;
+  const dailyKinds=new Map([["decision","판단"],["approval","승인"],["information","정보 확인"]]);
+  const channels=new Map([["mail","중요 메일"],["calendar","일정"],["note","메모"],["brief","일일보고"]]);
+  function reports(data,today,now){
+    const host=byId("reports"),old=new Set([...host.querySelectorAll("details[open]")].map(x=>x.id));
+    host.replaceChildren();
+    if(!data){reportDay=reportWeek=null;return}
+    const section=el("section",null,"block report-daily");
+    section.id="report-daily";host.append(section);
+    const d=data.daily,source=data.sources?.daily?.state,asOf=parse(d?.sourceAsOf);
+    const current=Number.isFinite(asOf)&&asOf<=now&&local(asOf).slice(0,10)===d.reportDate&&asOf>=today&&now-parse(data.checkedAt)<=480000;
+    const eligible=current&&["observed","partial"].includes(source)&&d.status?.actions==="reviewed";
+    const actions=d?.actions??[],known=Array.isArray(actions)&&actions.length===d?.summary?.actionCount&&new Set(actions.map(x=>x?.id)).size===actions.length&&actions.every(x=>typeof x?.id==="string"&&/^(brief|calendar|note|mail)-20\d{6}-[0-9a-f]{16}$/.test(x.id)&&x.state==="open"&&dailyKinds.has(x.kind));
+    const state=new Map([["confirmed","보고 확인"],["quiet","정상 무보고"],["prepared","작성됨"]]).get(d?.status?.report);
+    section.append(el("h2",current?"오늘 보고":"일일보고"));
+    if(Number.isFinite(asOf))section.append(el("p",local(asOf).slice(0,16).replace("T"," ")+" 기준 · "+(eligible?state||"미확인":"이전 자료 · 갱신 확인 필요"),"subtle"));
+    if(!eligible||!known||!state) section.append(el("p","답변 요청 미확인"));
+    else{
+      const count=d.summary.eventCount;
+      section.append(el("p",(Number.isSafeInteger(count)&&count>=0?"일정 "+count+"건":"일정 수 미확인")+" · 답변 대기 "+actions.length+"건"));
+      section.append(el("small",source==="partial"?"해당 보고에서 확인한 범위만 표시":"해당 보고 기준","subtle"));
+      const home=byId("today-plan");
+      for(const action of actions){
+        const kind=dailyKinds.get(action.kind),origin=channels.get(action.id.split("-")[0]),item=el("div",null,"report-request");
+        item.id="request-"+action.id;
+        item.append(el("strong",origin+" · "+kind),el("small","답변 대기 · 담당 채팅에서 답변"));
+        section.append(item);
+        const a=el("a",origin+" · "+kind+" 필요  ›","action-link");
+        a.href="#report-daily";
+        a.onclick=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>byId(item.id)?.scrollIntoView({block:"center"})));
+        home.append(a);
+      }
+      if(actions.length)section.append(el("p","답변 접수 후 대기 목록에서 빠집니다. 실제 완료 여부는 담당 기록 기준입니다.","subtle"));
+    }
+    const monday=today-((new Date(today+32400000).getUTCDay()+6)%7)*DAY;
+    if(reportWeek!==monday){reportWeek=monday;reportDay=today}
+    const week=el("section",null,"block report-week"),strip=el("div",null,"week-strip");
+    week.id="report-week";host.append(week);week.append(el("h2","이번 주 예약"),strip);
+    const list=[],prior=[],seen=new Set(),ids=new Set();
+    const jobs=Array.isArray(data.jobs)?data.jobs:[];
+    let uncertain=data.sources?.jobs?.state!=="observed"||!Number.isFinite(parse(data.sources?.jobs?.checkedAt))||now-parse(data.sources?.jobs?.checkedAt)>480000;
+    for(const job of jobs){
+      if(!Object.hasOwn(jobNames,job?.id)||ids.has(job.id)){uncertain=true;continue}
+      ids.add(job.id);
+      const rows=job.week??[];
+      if(job.weekUnavailable||!Array.isArray(rows)||rows.length!==job.weekCount)uncertain=true;
+      const push=(r,past)=>{
+        const t=parse(r?.scheduledAt),key=job.id+"-"+t;
+        if(!Number.isFinite(t)||seen.has(key)||t<monday-(past?7:0)*DAY||t>=monday+(past?0:7)*DAY){uncertain=true;return}
+        seen.add(key);(past?prior:list).push({job,r,t,key});
+      };
+      if(Array.isArray(rows))for(const r of rows)push(r,false);
+      const t=parse(job.scheduledAt);
+      if(t>=monday-7*DAY&&t<monday&&["failed","delayed","unverified","unavailable"].includes(job.status))push(job,true);
+    }
+    uncertain=uncertain||ids.size!==9;
+    const names="월화수목금토일";
+    for(let i=0;i<7;i++){
+      const day=monday+i*DAY,n=list.filter(x=>x.t>=day&&x.t<day+DAY).length;
+      const b=el("button",names[i],day===today?"is-today":"");
+      b.type="button";b.setAttribute("aria-pressed",String(reportDay===day));b.setAttribute("aria-label",dateTag(day)+" "+names[i]+"요일");
+      b.append(el("b",String(Number(local(day).slice(8,10)))),el("small",n?n+"회":uncertain?"—":"0회"));
+      b.onclick=()=>{reportDay=day;paint();byId("report-week")?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};strip.append(b);
+    }
+    const checked=parse(data.sources?.jobs?.checkedAt);
+    week.append(el("p",(Number.isFinite(checked)?stamp(checked)+" 확인 · ":"")+(uncertain?"일부 예약 미확인":"이번 주 "+list.length+"회"),"subtle"));
+    const desc=(parent,{job,r,t,key})=>{
+      const fold=el("details");fold.id="run-"+key;fold.open=old.has(fold.id);
+      const blocked=r.failureReason==="usage_limit"&&r.execution==="requested"&&!r.startedAt;
+      const result=r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
+      const status=blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"||r.status==="quiet"?result:r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
+      const header=el("summary");header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status));fold.append(header);
+      const fmt=x=>Number.isFinite(parse(x))?stamp(parse(x)):"미확인";
+      const next=list.filter(x=>x.job.id===job.id&&x.t>t).map(x=>x.t).sort((a,b)=>a-b)[0];
+      for(const [k,v] of [["예정",stamp(t)],["시작",fmt(r.startedAt)],["종료",fmt(r.finishedAt)],["결과",result],["전달",r.delivery==="confirmed"?"확인":r.delivery==="failed"?"실패":"미확인"],["다음 예정",next?stamp(next):parse(job.nextAt)>t?fmt(job.nextAt):"미확인"]]){
+        const row=el("div");row.append(el("span",k),el("b",v));fold.append(row);
+      }
+      if(parse(r.pendingUntil)>now)fold.append(el("p",fmt(r.pendingUntil)+"까지 결과 대기"));
+      if(parse(job.assignedAt)>now)fold.append(el("p","다음 배정 "+fmt(job.assignedAt)));
+      for(const [k,n] of [["시도",r.attemptCount],["결과",r.resultCount]])if(Number.isSafeInteger(n)&&n>=2)fold.append(el("p",k+" "+n+"건 · 중복 여부 미확인"));
+      parent.append(fold);
+    };
+    const rows=list.filter(x=>x.t>=reportDay&&x.t<reportDay+DAY).sort((a,b)=>a.t-b.t);
+    week.append(el("h3",dateTag(reportDay)+" 예약","detail-title"));
+    for(const x of rows)desc(week,x);
+    if(!rows.length)week.append(el("p",uncertain?"회차 확인 대기":"예정된 예약 없음"));
+    if(prior.length){
+      week.append(el("h3","지난주 확인 필요","detail-title"));
+      for(const x of prior){week.append(el("small",dateTag(x.t)));desc(week,x)}
+    }
+  }
+  function mailCount(){
+    const area=byId("home-mail"),list=byId("agenda-mail");
+    list.replaceChildren();
+    if(!area)return;
+    area.replaceChildren();
+    if(!connected||!cache||!navigator.onLine)return;
+    const src=!byId("gmail-contents").hidden?byId("gmail-mail-list"):!byId("mail-private").hidden?byId("mail-private-list"):null;
+    if(!src)return;
+    const tasks=[];
+    for(const row of src.querySelectorAll(".gmail-row")){
+      if(row.querySelector("button:disabled"))continue;
+      const text=row.querySelector(".gmail-summary")?.textContent||"";
+      if(/완료|불필요|취소|처리됨/.test(text))continue;
+      const action=text.match(/회신|제출|신청|납부|승인|응답|마감|기한/)?.[0];
+      if(!action)continue;
+      const due=text.match(/(?:마감|기한)\s*[:：]?\s*((?:20\d{2}[-.])?\d{1,2}[./월-]\s*\d{1,2}일?)(?!\d)/)?.[1];
+      tasks.push(action+" 확인"+(due?" · "+due:""));
+    }
+    for(const task of tasks)list.append(el("p",task,"review-main"));
+    if(tasks.length){const a=el("a","메일 조치 "+tasks.length+"건  ›","action-link");a.href="#agenda-inbox";area.append(a)}
+  }
+  function planner(home,events,notes,today,now,data){
+    const open=new Set([...home.querySelectorAll("details[open]")].map(x=>x.id));
+    const focus=home.contains(document.activeElement)?document.activeElement.id:null;
+    home.replaceChildren();home.className="planner";
+    const dayIndex=new Date(today+32400000).getUTCDay(),monday=today-((dayIndex+6)%7)*DAY;
+    if(monday!==weekStart){weekStart=monday;selectedDay=today}
+    const ready=data&&connected&&navigator.onLine;
+    const rows=ready?events.rows.slice():[];
+    const loan=parse(document.querySelector("[data-loan-start]")?.dataset.loanStart);
+    if(ready&&loan>=today&&loan<today+29*DAY)rows.push({at:loan,dayOnly:true,title:"주택담보대출 전환 예정",href:"#loan-section",named:true});
+    if(ready&&typeof brief!=="undefined"&&brief)for(const policy of brief.policies.flat()){
+      for(const [date,label] of [[policy.renew,"갱신"],[policy.end,"만기"]]){
+        const at=parse(date);
+        if(at>=today&&at<today+29*DAY)rows.push({at,dayOnly:true,title:policy.label+" 보험 "+label,href:"#insurance-section",named:true});
+      }
+    }
+    const onDay=(e,day)=>e.at<day+DAY&&(e.at>=day||e.until>day);
+    const slot=(parent,r,label,active=false)=>{
+      const item=el(r.href?"a":"div",null,"slot"+(active?" active":""));
+      if(r.href)item.href=r.href;
+      const text=el("strong",r.title);
+      if(active)text.append(el("em","진행 중"));
+      item.append(el("time",label),text);parent.append(item);
+    };
+    function disclosure(host,id,title){
+      const box=el("details");box.id=id;box.open=open.has(id);
+      box.append(el("summary",title));host.append(box);return box;
+    }
+    const dayLabel=e=>e.title==="시간 미정"?"미정":e.dayOnly?"종일":clock(e.at).slice(0,5);
+    const agendaDay=(host,day)=>{
+      const list=rows.filter(e=>onDay(e,day)).sort((x,y)=>Number(y.dayOnly)-Number(x.dayOnly)||(x.dayOnly?Number(!!y.named)-Number(!!x.named):0)||x.at-y.at);
+      const past=list.filter(e=>day===today&&e.until<=now);
+      for(const e of list)if(!past.includes(e))slot(host,e,dayLabel(e),day===today&&!e.dayOnly&&e.at<=now&&e.until>now);
+      if(!list.length)host.append(el("p",!ready?"본인 연결 후 일정을 확인할 수 있습니다.":events.issue||events.missing||events.invalid?"일정 확인 대기":day<today?"이전 일정은 조회 범위 밖입니다.":"등록된 일정이 없습니다."));
+      if(past.length){
+        const box=disclosure(host,host.id+"-past","지난 일정 "+past.length+"건");box.className="past";
+        for(const e of past)slot(box,e,dayLabel(e));
+      }
+    };
+    const hero=el("section",null,"today-panel");hero.id="today-plan";
+    hero.append(el("div","오늘","daytag"),el("h2",(new Date(today+32400000).getUTCMonth()+1)+"월 "+Number(local(today).slice(8,10))+"일 "+days[dayIndex]+"요일"));
+    if(ready&&(events.issue||events.invalid||events.missing))hero.append(el("p",Number.isFinite(events.atSource)?"이전 자료 · "+stamp(events.atSource):"일정 확인 필요","subtle"));
+    agendaDay(hero,today);
+    const mail=el("div");mail.id="home-mail";hero.append(mail);
+    const due=ready?notes.rows.filter(n=>n.at<today+DAY&&!notes.issue).length:0;
+    if(due){const a=el("a","오늘까지 확인할 메모 "+due+"건  ›","action-link");a.href="#home-notes";a.onclick=()=>{const first=notes.rows.find(r=>r.at<today+DAY&&r.category);if(first){selectedGroup=first.category;paint();const group=byId("notes-"+selectedGroup);if(group)group.open=true}};hero.append(a)}
+    if(!ready){const a=el("a","연결 상태 확인  ›","action-link");a.href="#gmail-home";hero.append(a)}
+    const week=el("section",null,"block");week.id="week-plan";
+    const strip=el("div",null,"week-strip");
+    week.append(el("h2","이번 주"),strip);
+    for(let i=0;i<7;i++){
+      const d=monday+i*DAY,count=rows.filter(e=>onDay(e,d)).length;
+      const b=el("button",days[(i+1)%7],d===today?"is-today":"");
+      b.id="day-"+i;b.type="button";b.setAttribute("aria-label",dateTag(d)+" "+days[(i+1)%7]+"요일");
+      b.setAttribute("aria-pressed",String(d===selectedDay));
+      b.append(el("b",String(Number(local(d).slice(8,10)))),el("small",count?count+"건":d===today?"오늘":""));
+      b.onclick=()=>{selectedDay=selectedDay===d?null:d;paint()};strip.append(b);
+    }
+    if(selectedDay!==null){
+      const selected=el("div");selected.id="day-view";
+      if(selectedDay===today)selected.append(el("p","오늘 일정은 시간표에서 확인하세요.","subtle"));
+      else agendaDay(selected,selectedDay);
+      week.append(selected);
+    }
+    const month=el("section",null,"block month-list");
+    month.append(el("h2","향후 4주"),el("p",dateTag(today+DAY)+" – "+dateTag(today+28*DAY),"subtle"));
+    const future=rows.filter(e=>e.at>=today+DAY&&e.at<today+29*DAY&&e.named&&e.title!=="시간 미정").sort((a,b)=>a.at-b.at);
+    for(const e of future)slot(month,e,dateTag(e.at)+" "+days[new Date(e.at+32400000).getUTCDay()]);
+    if(!future.length||events.issue||events.missing)month.append(el("p",!ready||events.issue||events.missing?"주요 일정 확인 대기":"별도 표시할 주요 일정이 없습니다."));
+    const memo=el("section",null,"block memo-panel");memo.id="home-notes";
+    const tabs=el("div",null,"note-tabs");
+    memo.append(el("h2","메모"),tabs);
+    for(const [id,name] of [["work","군 업무"],["personal","개인 업무"],["other","구매 및 판매"]]){
+      const b=el("button",name);b.id="memo-"+id;b.type="button";b.setAttribute("aria-pressed",String(selectedGroup===id));
+      b.onclick=()=>{selectedGroup=id;paint()};tabs.append(b)
+    }
+    const pending=ready?notes.rows.filter(r=>r.category===selectedGroup):[];
+    const unknown=notes.rows.some(r=>!r.category);
+    if(ready&&Number.isFinite(notes.atSource))memo.append(el("p",local(notes.atSource).slice(5,19).replace("T"," ")+" 점검 · 이후 변경 미포함","subtle"));
+    if(!ready||unknown||notes.missing||notes.issue||notes.invalid)memo.append(el("p",notes.issue||"메모 분류 확인 대기"));
+    if(pending.length){
+      const group=disclosure(memo,"notes-"+selectedGroup,"미완료 "+pending.length+"건");
+      if(selectedGroup==="work")group.append(el("p","업무 확인 · "+pending.length+"건"));
+      else for(const r of pending)slot(group,r,Number.isFinite(r.at)?dateTag(r.at):"기한 미정");
+    }else if(ready&&!unknown&&!notes.missing&&!notes.issue&&!notes.invalid)memo.append(el("p","미완료 항목이 없습니다."));
+    home.append(hero,week,month,memo);mailCount();
+    if(focus)byId(focus)?.focus({preventScroll:true});
+  }
+
   let connected=false, timer=0, badSource="";
+  const approvedLabels=["일정", "기념일", "공휴일", "문화·여가", "이용 종료", "이동 일정", "생활 서비스 예약", "모임·식사", "차량 관리", "이사 준비", "시간 미정", "할 일", "준비할 일", "신청할 일", "확인할 일", "정리할 일", "수령할 일", "제출할 일", "교체할 물품", "수리할 물품", "설치할 항목", "반납할 물품", "포장할 물품", "발송할 항목", "서류 처리", "배송·수령", "생활용품 정리", "디지털 기기 관리", "예약·이용권 확인", "생활용품 구매", "전자기기 구매", "운동용품 구매", "의류·잡화 구매", "생활용품 판매", "전자기기 판매", "운동용품 판매", "의류·잡화 판매"];
+  let calendarInvalid=true;
+
   const badge=byId("sync-status");
+  const infoBox=byId("sync-info");
+  badge.onclick=()=>{infoBox.hidden=!infoBox.hidden;badge.setAttribute("aria-expanded",String(!infoBox.hidden))};
   function tick(){
-    const now=Date.now(), at=parse(cache?.checkedAt);
-    const valid=Number.isFinite(at)&&at<=now&&cache?.checkedAt?.length>10;
-    const late=["events","notes","jobs"].map((key,i)=>(key==="notes"?!noteCurrent(parse(cache?.sources?.notes?.checkedAt),now):now-parse(cache?.sources?.[key]?.checkedAt)>480000)?["일정","할 일","예약"][i]:"").filter(Boolean);
-    const label=!navigator.onLine||cache?.offline?"오프라인":!cache?reason:
-      !connected?"연결 확인 중":!valid?"시각 미확인":badSource?badSource+" 미확인":
-      late.length?(late.length===3?"자료":late.join("·"))+" 지연":now-at>480000?"갱신 지연":"동기화 정상";
-    const ok=label==="동기화 정상";
+    const now=Date.now(),src=cache?.sources?.events,at=parse(src?.checkedAt),transfer=parse(cache?.checkedAt);
+    const valid=Number.isFinite(at)&&at<=now&&src.checkedAt.length>10;
+    if(valid&&["observed","partial"].includes(src.state)&&!calendarInvalid)lastSuccess=at;
+    const why=!navigator.onLine||cache?.offline?"오프라인":!connected?"연결 확인 필요":
+      !valid||calendarInvalid?"일정 미확인":src.state!=="observed"?"일정 조회 실패":
+      !Number.isFinite(transfer)||transfer>now||now-transfer>480000||now-at>480000?"일정 갱신 지연":"일정 조회 정상";
+    const ok=why==="일정 조회 정상";
     badge.dataset.state=ok?"online":"error";
-    badge.querySelector("b").textContent=label;
-    badge.querySelector("small").textContent=valid?
-      new Date(at+32400000).toISOString().slice(11,19)+" · "+Math.floor((now-at)/1000)+"초 전":"대기 중";
+    badge.querySelector("b").textContent=ok?clock(now):Number.isFinite(lastSuccess)?clock(lastSuccess):"—";
+    const message=why+" · 마지막 일정 조회 "+(Number.isFinite(lastSuccess)?dateTag(lastSuccess)+" "+clock(lastSuccess):"미확인");
+    badge.setAttribute("aria-label",message);badge.title=message;infoBox.textContent=message;
   }
   function visibility(){
     clearInterval(timer);timer=0;
@@ -2755,13 +3121,13 @@ function setupAgenda(){
 
   function paint(){
     const now=Date.now(),today=Math.floor((now+32400000)/86400000)*86400000-32400000,end=today+30*86400000;
-    const checked=parse(cache?.checkedAt),data=cache?.version===1&&checked<=now+60000&&cache.checkedAt.length>10?cache:null;
+    const checked=parse(cache?.checkedAt),data=connected&&navigator.onLine&&cache?.version===1&&checked<=now+60000&&cache.checkedAt.length>10?cache:null;
     const offline=!navigator.onLine||data?.offline===true;
-    const state=(offline?"오프라인 · ":"")+(data?(now-checked>3600000?"갱신 지연 · ":"")+stamp(checked)+" 맥 집계 · 한국 시간":cache?"요약 형식 확인 필요":reason);
+    const state=(offline?"오프라인 · ":"")+(data?(now-checked>480000?"갱신 지연 · ":"")+stamp(checked)+" 맥 집계 · 한국 시간":cache?"요약 형식 확인 필요":reason);
     byId("agenda-status").textContent=state;
     const home=byId("agenda-brief"),detail=byId("agenda-list");
     const opened=new Set([...detail.querySelectorAll("details[open]")].map(n=>n.dataset.group));
-    home.replaceChildren();detail.replaceChildren();
+    detail.replaceChildren();
     function line(list,name,value,href){
       const li=el("li"),a=el(href?"a":"span",name);
       if(href)a.href=href;
@@ -2774,9 +3140,9 @@ function setupAgenda(){
     const parts={};
     for(const [name,key] of [["events","start"],["notes","due"],["jobs","nextAt"]]){
       const meta=data?.sources?.[name],atSource=parse(meta?.checkedAt);
-      const stale=data&&(now-checked>3600000||meta?.state==="stale"||(name==="notes"?!noteCurrent(atSource,now):now-atSource>3600000));
+      const stale=data&&(meta?.state==="stale"||(name==="notes"?!noteCurrent(atSource,now):now-atSource>480000));
       const issue=stale?"갱신 지연":meta?.state==="failed"?"갱신 실패":meta?.state==="partial"?"일부 미확인":meta&&meta.state!=="observed"?"미확인":"";
-      const lastNotes=name==="notes"&&stale&&["observed","partial"].includes(meta?.state)&&Number.isFinite(atSource);
+      const lastNotes=stale&&["observed","partial"].includes(meta?.state)&&Number.isFinite(atSource);
       const raw=issue&&issue!=="일부 미확인"&&!lastNotes?null:(data?.[name]??(data?.counts?.[name]===0?[]:null));
       const rows=[],seen=new Set();let invalid=0;
       for(const row of Array.isArray(raw)?raw:[]){
@@ -2784,13 +3150,15 @@ function setupAgenda(){
           if(typeof row?.id!=="string"||!Object.hasOwn(jobNames,row.id)){invalid++;continue}
         }
         if(!row||typeof row.id!=="string"||!row.id.trim()||name!=="jobs"&&(typeof row.title!=="string"||!row.title.trim()||row.title.length>120)){invalid++;continue}
-        if(seen.has(row.id))continue;
+        if(seen.has(row.id)){invalid++;continue}
         seen.add(row.id);
         if(name!=="jobs"&&(row.done===true||["done","cancelled","completed"].includes(row.status)))continue;
         const value=row[key],at=parse(value),dayOnly=value?.length===10;
         if(!Number.isFinite(at)&&(name==="events"||value!=null)){invalid++;continue}
-        if(name==="events"&&(at<(dayOnly?today:now)||at>=end))continue;
-        if(name==="notes"&&at>=end)continue;
+        if(name!=="jobs"&&!approvedLabels.includes(row.title)){invalid++;continue}
+        const until=name==="events"?parse(row.endExclusive):NaN;
+        if(name==="events"&&row.endExclusive!=null&&(!Number.isFinite(until)||until<at)){invalid++;continue}
+        if(name==="events"&&((at<today&&!(until>today))||at>=end))continue;
         const date=Number.isFinite(at)?stamp(at).slice(0,dayOnly?5:11):"기한 미정";
         let status=Object.hasOwn(label,row.status)?label[row.status]:"미확인";
         if(name==="jobs"&&row.status==="failed"){
@@ -2814,7 +3182,7 @@ function setupAgenda(){
           if(row.delivery==="unknown")hints.push("전달 미확인");
         }
         const origin=new Map([["work","업무"],["personal","개인"],["other","구매·판매"]]).get(row.origin)||"메모";
-        rows.push({title:name==="jobs"?jobNames[row.id]:row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
+        rows.push({category:["work","personal","other"].includes(row.origin)?row.origin:null,dayOnly,until,title:name==="jobs"?jobNames[row.id]:row.origin==="work"?"업무 확인":row.title,hints,origin,named:row.named===true,slot:parse(row.scheduledAt),at:Number.isFinite(at)?at:Infinity,date,status,overdue:at<(dayOnly?today:now)});
       }
       rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
       parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
@@ -2827,18 +3195,13 @@ function setupAgenda(){
         !Number.isFinite(p.atSource)||p.atSource>now||data.sources[key].checkedAt.length<=10||
         items.length!==n||new Set(items.map(x=>x?.id)).size!==n||(key==="jobs"&&n!==9))missingSources.push(title);
     }
+    calendarInvalid=events.missing||events.invalid>0||!Number.isSafeInteger(data?.counts?.events)||(data?.events??[]).length!==data?.counts?.events;
     badSource=missingSources.length===3?"자료":missingSources.join("·");
     tick();
-    const alerts=jobs.rows.filter(r=>["시작 전 차단","실행 실패","실패 · 단계 미확인","실패","오류","지연","누락","오프라인","미확인","조회 실패","미등록","중지"].includes(r.status));
     const info=p=>p===notes&&p.issue==="갱신 지연"&&!p.missing?"이전 "+p.rows.length+"건 · 갱신 지연":p.missing?p.issue||"미확인":p.rows.length+"건"+(p.invalid||p.issue?" · 일부 미확인":"");
-    const brief=el("ul",null,"home-schedule");
-    line(brief,"다음 일정",events.rows[0]?events.rows[0].date+" · "+events.rows[0].title:info(events),"#agenda");
-    line(brief,"할 일",notes.rows[0]&&!notes.issue?(notes.rows[0].overdue?"기한 경과 · ":"")+notes.rows[0].title+" · "+notes.rows[0].date+" · "+info(notes):info(notes),"#agenda-notes");
+    planner(home,events,notes,today,now,data);
+    reports(data,today,now);
     const missing=Math.max(0,9-jobs.rows.length);
-    const dates=[...new Set(alerts.map(r=>Number.isFinite(r.slot)?stamp(r.slot).slice(0,5):"회차 미확인"))];
-    const issues=[alerts.length?alerts.length+"건 확인 ("+dates.slice(0,3).join(", ")+(dates.length>3?" 외":"")+")":"",missing?missing+"개 미확인":"",jobs.rows.length>9?"목록 확인":"",Object.values(parts).some(p=>p.invalid||p.missing||p.issue)?"자료 미확인":""].filter(Boolean);
-    line(brief,"예외",!data?state:issues.join(" · ")||"예약 이상 표시 없음","#agenda-jobs");
-    home.append(brief);if(data)home.append(el("p",state,"home-status"));
     for(const [part,title,id] of [[events,"오늘부터 30일","agenda-events"],[notes,"할 일·메모","agenda-notes"],[jobs,"예약 점검","agenda-jobs"]]){
       const list=group(title,part===jobs?(part.issue||jobs.rows.length+" / 9개 수신"):info(part));list.previousElementSibling.id=id;
       if(Number.isFinite(part.atSource))list.before(el("p",part===notes?"비서실 메모 점검 "+new Date(part.atSource+32400000).toISOString().slice(5,19).replace("T"," ")+" 기준 · 이후 변경 미포함":"맥 조회 "+stamp(part.atSource)+(part===events?" · 서버 최신성 및 반복 일정 미확인":""),"home-status"));
@@ -2865,21 +3228,15 @@ function setupAgenda(){
       if(part.invalid)line(list,"형식 확인 필요",part.invalid+"건");
     }
   }
-  function mail(){
-    const list=byId("agenda-mail");list.replaceChildren();
-    const direct=!byId("gmail-contents").hidden,owner=!byId("mail-private").hidden;
-    const rows=direct?byId("gmail-mail-list"):owner?byId("mail-private-list"):null;
-    const headings=rows?[...rows.querySelectorAll(".gmail-row h3")]:[];
-    list.append(el("p",rows?(direct?"Gmail 직접 연결 · ":"맥 Mail · ")+(byId(direct?"gmail-scan-status":"mail-private-status").textContent||"조회 중"):"메일 연결 미확인","home-status"));
-    for(const h of headings)list.append(el("p",h.textContent,"review-main"));
-  }
+  function mail(){mailCount()}
   new MutationObserver(mail).observe(byId("gmail-home"),{subtree:true,childList:true,attributes:true,attributeFilter:["hidden"]});
   for(const event of ["online","offline","pageshow","hashchange"])window.addEventListener(event,paint);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint()});
   window.setInterval(()=>{if(cache&&!document.hidden)paint()},60000);
   mail();paint();
-  const update=(value,message)=>{cache=value;reason=message||"일정 요약 미확인";paint()};
-  update.connection=value=>{connected=value===true;tick()};
+  const update=(value,message)=>{cache=value;if(!value){lastSuccess=NaN;infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
+  update.connection=value=>{connected=value===true;if(!connected)cache=null;paint()};
+  window.refreshMilestones=paint;
   return update;
 }
 const updateAgenda=setupAgenda();
@@ -2894,7 +3251,7 @@ const updateAgenda=setupAgenda();
   let stop,epoch=0,previous;
   function reset(message,all){
     ++epoch;
-    stop?.();stop=null;updateAgenda.connection(false);
+    stop?.();stop=null;window.ownerBrief?.(null);updateAgenda.connection(false);
     if(all)window.clearDashboardGmail?.();
     renderTossAccount(null);
     list.replaceChildren();panel.hidden=true;status.textContent="";
@@ -2919,6 +3276,7 @@ const updateAgenda=setupAgenda();
     }
     function render(snapshot,current){
       const {feed,requests={},management}=snapshot.val()||{};
+      window.ownerBrief?.(snapshot.val()?.assetBrief);
       updateAgenda(management);
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
       const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
@@ -2990,22 +3348,29 @@ const updateAgenda=setupAgenda();
             },remaining);
           },()=>{if(current()&&revision===seq)renderTossAccount(null)});
         }
-        const unsub=dbSdk.onValue(dbSdk.ref(db,root),snapshot=>{
-          if(current())render(snapshot,current);
-        },deny);
+        let unsubscribe,sequence=0;
         const connection=active=>{
           if(!current())return;
-          live=active;updateAgenda.connection(live);watchAccount();
+          const seq=++sequence;unsubscribe?.();unsubscribe=null;
+          window.ownerBrief?.(null);live=active&&navigator.onLine;updateAgenda.connection(live);watchAccount();
+          if(!live){
+            list.replaceChildren();status.textContent="연결 확인 중";document.getElementById("agenda-mail").replaceChildren();return;
+          }
+          unsubscribe=dbSdk.onValue(dbSdk.ref(db,root),snapshot=>{
+            if(current()&&live&&seq===sequence&&navigator.onLine)render(snapshot,()=>current()&&live&&seq===sequence);
+          },()=>{if(seq===sequence)deny()});
         };
+        let dbOnline=false;
+        const lose=()=>connection(false),resume=()=>connection(dbOnline);
         const offConnection=dbSdk.onValue(dbSdk.ref(db,".info/connected"),s=>{
-          connection(s.val()===true);
-        },()=>connection(false));
-        window.addEventListener("offline",clearAccount);
-        window.addEventListener("online",watchAccount);
+          dbOnline=s.val()===true;connection(dbOnline);
+        },()=>{dbOnline=false;connection(false)});
+        window.addEventListener("offline",lose);
+        window.addEventListener("online",resume);
         const dispose=()=>{
-          window.removeEventListener("offline",clearAccount);
-          window.removeEventListener("online",watchAccount);
-          clearAccount();unsub();offConnection();
+          window.removeEventListener("offline",lose);
+          window.removeEventListener("online",resume);
+          ++sequence;live=false;clearAccount();unsubscribe?.();offConnection();
         };
         if(current())stop=dispose;else dispose();
       }catch{deny()}
