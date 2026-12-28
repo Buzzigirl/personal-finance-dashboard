@@ -2540,14 +2540,15 @@ function setupAgenda(){
     return Date.parse(s.length===10?s+"T00:00:00+09:00":s);
   }
   let cache=null,reason="본인 연결 확인 중";
-  let connected=false, timer=0, badSource="", oldest=NaN;
+  let connected=false, timer=0, badSource="";
   const badge=byId("sync-status");
   function tick(){
     const now=Date.now(), at=parse(cache?.checkedAt);
     const valid=Number.isFinite(at)&&at<=now&&cache?.checkedAt?.length>10;
+    const late=["events","notes","jobs"].map((key,i)=>now-parse(cache?.sources?.[key]?.checkedAt)>(i===1?3600000:480000)?["일정","할 일","예약"][i]:"").filter(Boolean);
     const label=!navigator.onLine||cache?.offline?"오프라인":!cache?reason:
       !connected?"연결 확인 중":!valid?"시각 미확인":badSource?badSource+" 미확인":
-      now-Math.min(oldest,at)>480000?"갱신 지연":"동기화 정상";
+      late.length?(late.length===3?"자료":late.join("·"))+" 지연":now-at>480000?"갱신 지연":"동기화 정상";
     const ok=label==="동기화 정상";
     badge.dataset.state=ok?"online":"error";
     badge.querySelector("b").textContent=label;
@@ -2586,7 +2587,8 @@ function setupAgenda(){
       const meta=data?.sources?.[name],atSource=parse(meta?.checkedAt);
       const stale=data&&(now-checked>3600000||meta?.state==="stale"||now-atSource>3600000);
       const issue=stale?"갱신 지연":meta?.state==="failed"?"갱신 실패":meta?.state==="partial"?"일부 미확인":meta&&meta.state!=="observed"?"미확인":"";
-      const raw=issue&&issue!=="일부 미확인"?null:(data?.[name]??(data?.counts?.[name]===0?[]:null));
+      const lastNotes=name==="notes"&&stale&&["observed","partial"].includes(meta?.state)&&Number.isFinite(atSource);
+      const raw=issue&&issue!=="일부 미확인"&&!lastNotes?null:(data?.[name]??(data?.counts?.[name]===0?[]:null));
       const rows=[],seen=new Set();let invalid=0;
       for(const row of Array.isArray(raw)?raw:[]){
         if(name==="jobs"){
@@ -2629,22 +2631,20 @@ function setupAgenda(){
       parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
     }
     const {events,notes,jobs}=parts;
-    oldest=Infinity;
     const missingSources=[];
     for(const [key,title] of [["events","일정"],["notes","할 일"],["jobs","예약"]]){
       const p=parts[key],n=data?.counts?.[key],items=data?.[key]??[];
       if(p.missing||p.invalid||p.issue||data?.sources?.[key]?.state!=="observed"||
         !Number.isFinite(p.atSource)||p.atSource>now||data.sources[key].checkedAt.length<=10||
         items.length!==n||new Set(items.map(x=>x?.id)).size!==n||(key==="jobs"&&n!==9))missingSources.push(title);
-      oldest=Math.min(oldest,p.atSource);
     }
     badSource=missingSources.length===3?"자료":missingSources.join("·");
     tick();
     const alerts=jobs.rows.filter(r=>["시작 전 차단","실행 실패","실패 · 단계 미확인","실패","오류","지연","누락","오프라인","미확인","조회 실패","미등록","중지"].includes(r.status));
-    const info=p=>p.missing?p.issue||"미확인":p.rows.length+"건"+(p.invalid||p.issue?" · 일부 미확인":"");
+    const info=p=>p===notes&&p.issue==="갱신 지연"&&!p.missing?"이전 "+p.rows.length+"건 · 갱신 지연":p.missing?p.issue||"미확인":p.rows.length+"건"+(p.invalid||p.issue?" · 일부 미확인":"");
     const brief=el("ul",null,"home-schedule");
     line(brief,"다음 일정",events.rows[0]?events.rows[0].date+" · "+events.rows[0].title:info(events),"#agenda");
-    line(brief,"할 일",notes.rows[0]?(notes.rows[0].overdue?"기한 경과 · ":"")+notes.rows[0].title+" · "+notes.rows[0].date+" · "+info(notes):info(notes),"#agenda-notes");
+    line(brief,"할 일",notes.rows[0]&&!notes.issue?(notes.rows[0].overdue?"기한 경과 · ":"")+notes.rows[0].title+" · "+notes.rows[0].date+" · "+info(notes):info(notes),"#agenda-notes");
     const missing=Math.max(0,9-jobs.rows.length);
     const dates=[...new Set(alerts.map(r=>Number.isFinite(r.slot)?stamp(r.slot).slice(0,5):"회차 미확인"))];
     const issues=[alerts.length?alerts.length+"건 확인 ("+dates.slice(0,3).join(", ")+(dates.length>3?" 외":"")+")":"",missing?missing+"개 미확인":"",jobs.rows.length>9?"목록 확인":"",Object.values(parts).some(p=>p.invalid||p.missing||p.issue)?"자료 미확인":""].filter(Boolean);
@@ -2652,7 +2652,7 @@ function setupAgenda(){
     home.append(brief);if(data)home.append(el("p",state,"home-status"));
     for(const [part,title,id] of [[events,"오늘부터 30일","agenda-events"],[notes,"할 일·메모","agenda-notes"],[jobs,"예약 점검","agenda-jobs"]]){
       const list=group(title,part===jobs?(part.issue||jobs.rows.length+" / 9개 수신"):info(part));list.previousElementSibling.id=id;
-      if(Number.isFinite(part.atSource))list.before(el("p","맥 조회 "+stamp(part.atSource)+(part===events?" · 서버 최신성 및 반복 일정 미확인":""),"home-status"));
+      if(Number.isFinite(part.atSource))list.before(el("p",part===notes?"비서실 메모 점검 "+new Date(part.atSource+32400000).toISOString().slice(5,19).replace("T"," ")+" 기준 · 이후 변경 미포함":"맥 조회 "+stamp(part.atSource)+(part===events?" · 서버 최신성 및 반복 일정 미확인":""),"home-status"));
       const groups=new Map();
       for(const r of part.rows){
         const key=part===notes?JSON.stringify([r.origin,r.title]):groups.size;
