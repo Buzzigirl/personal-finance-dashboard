@@ -377,6 +377,16 @@
 .report-request small,#reports details div span{color:var(--muted)}
 #agenda>details>summary{cursor:pointer;min-height:44px;padding:12px;font-size:.88rem}
 @media(min-width:780px){#reports{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+#asset-section:not([data-owner])>:not(#asset-locked),#asset-section[data-owner] #asset-locked{display:none!important}
+#reports summary small.failure{color:#ff929b}
+#reports summary small.attention{color:#ffd188}
+#reports summary small.normal{color:var(--muted)}
+#reports summary small.success{color:#67edc8}
+.header .brand{grid-row:1;grid-column:1;min-width:0}
+.header #sync-status{display:flex;visibility:visible;align-self:center;justify-self:end;z-index:1}
+.header #sync-info{z-index:2}
+.app:has(#asset-section:not([hidden])) .brand{visibility:visible}
+@media(max-width:779px){.app:has(#asset-section:not([hidden])) .header{grid-template-rows:auto auto}}
 </style>
 </head>
 <body>
@@ -397,6 +407,7 @@
         <div id="agenda-brief"></div>
       </div>
       <div data-view="assets" id="asset-section" hidden>
+        <p id="asset-locked" class="home-status"><a href="#gmail-home">본인 연결 후 자산 확인하기 ›</a></p>
         <section id="summary" class="summary" aria-label="핵심 현황"></section><div id="pocket-detail" hidden></div>
         <div class="section-head"><h2>카드</h2><span>누르면 상세내역 표시</span></div>
         <section id="card-list" class="card-list"></section>
@@ -502,7 +513,7 @@
       <a href="#agenda" data-nav="agenda">보고·예약</a>
     </nav>
     <dialog id="entry-editor" class="entry-editor" aria-labelledby="entry-editor-title">
-      <form id="entry-edit-form">
+      <form id="entry-edit-form" autocomplete="off">
         <h2 id="entry-editor-title">내역 편집</h2>
         <label>내역<input name="memo" maxlength="120" required></label>
         <label>금액 (원)<input name="amount" type="number" step="1" required></label>
@@ -1172,6 +1183,7 @@
       return SEOUL_DATE.format(date).slice(5).replace("-",".")+".("+SEOUL_WEEKDAY.format(date)+") "+SEOUL_TIME.format(date);
     }
     function renderHeader(event,bounds){
+      if(!financeAllowed())return;
       document.title="관리 대시보드";
       document.querySelector(".header h1").textContent=billingLabel(activeCycle)+" 명세서";
       document.getElementById("previous-cycle").disabled=activeCycle<=bounds.first;
@@ -1188,6 +1200,7 @@
       return [money(b.value),(prior?"입금 전 · ":"")+new Date(b.at+32400000).toISOString().slice(0,19).replace("T"," ")+" 수신"];
     }
     function pocketPanel(){
+      if(!financeAllowed())return make("article");
       const detail=document.getElementById("pocket-detail"),card=make("article","summary-card pocket");
       const toggle=make("button","balance-toggle"),plus=make("button","pocket-add","＋");
       const [amount,stamp]=accountLine(accounts?.allowance);
@@ -1217,6 +1230,7 @@
       host.append(box);
     }
     function paintBrief(){
+      if(!financeAllowed())return;
       const loans=document.getElementById("loan-body"),saving=document.getElementById("stock-section");
       delete loans.dataset.loanStart;
       for(const host of [loans,saving])host.replaceChildren(make("p","detail-title","본인 전용 자료 연결 대기"));
@@ -1249,6 +1263,7 @@
       point(saving,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기",n?q.date+" · USD 1 = "+q.krwPerUsd+"원 · 확인분만":"동일 기준일 시세·환율 필요");
     }
     function acceptBrief(value){
+      if(!financeAllowed())return;
       clearTimeout(profileTimer);
       const age=Date.now()-value?.checkedAt;
       brief=value?.version===1&&Number.isSafeInteger(value.checkedAt)&&age>=-60000&&age<480000&&value.loan&&Array.isArray(value.stocks)&&Array.isArray(value.funds)&&[0,1].every(i=>Array.isArray(value.policies?.[i]))?value:null;
@@ -1258,6 +1273,7 @@
     if(typeof window!=="undefined"&&typeof document!=="undefined"){
     window.ownerBrief=acceptBrief;
     window.ownerBalances=value=>{
+      if(!financeAllowed())return;
       accounts=value;renderSummary();
       const box=document.getElementById("living-observed");box.replaceChildren();
       const a=value?.living;
@@ -1268,11 +1284,57 @@
       }
     };
     function discardExpired(){
+      if(ownerSession&&!financeAllowed()){lockFinance();updateAgenda.connection(false);return}
       if(brief&&Date.now()-brief.checkedAt>=480000){acceptBrief(null);window.refreshMilestones?.()}
       if(accounts&&Date.now()-accounts.checkedAt>=480000)renderTossAccount(null);
     }
     window.addEventListener("pageshow",discardExpired);
     document.addEventListener("visibilitychange",discardExpired);
+    }
+    // Finance has its own listener lifetime. Only the verified private session
+    // may start it. Unsubscribing alone cannot invalidate callbacks already queued.
+    let ownerSession=null, ledgerOff=null, ledgerStart=null, localInbox=null;
+    function financeAllowed(){
+      return !!ownerSession&&navigator.onLine&&ownerSession();
+    }
+    function lockFinance(waiting=false){
+      document.querySelector("#asset-locked a").textContent=waiting?"자동 재연결 중 · 연결 상태 확인 ›":"본인 연결 후 자산 확인하기 ›";
+      ownerSession=null;
+      const off=ledgerOff;ledgerOff=null;
+      firebaseReady=false;syncState="connecting";
+      records={transactions:{},updates:{},messages:{},statementChecks:{}};
+      editingEntry=editOriginal=selectedItem=null;
+      clearTimeout(profileTimer);brief=accounts=null;member=0;
+      viewedCycle=null;activeCycle=BILLING_CYCLE;
+      const panel=document.getElementById("asset-section");
+      panel.removeAttribute("data-owner");
+      for(const id of ["summary","pocket-detail","card-list","review-list","review-caption","home-upcoming","home-finance-status","home-ledger-audit","latest-reference","benefit-list","living-observed","living-analysis","toss-account","home-calendar-summary","private-inbox-body","insurance-info","insurance-period","members","loan-body","stock-section"]){
+        document.getElementById(id).replaceChildren();
+      }
+      for(const id of ["pocket-detail","toss-section","toss-account","offline-note"])document.getElementById(id).hidden=true;
+      document.querySelector(".cycle-nav h1").textContent="명세서";
+      for(const id of ["previous-cycle","next-cycle"])document.getElementById(id).disabled=true;
+      const dlg=document.getElementById("entry-editor"),form=document.getElementById("entry-edit-form");
+      if(dlg.open)dlg.close();
+      form.reset();
+      for(const input of form.querySelectorAll("input")){if(input.type==="checkbox")input.checked=false;else input.value=""}
+      form.elements.amount.placeholder="";
+      form.elements.amount.closest("label").firstChild.textContent="금액 (원)";
+      document.getElementById("entry-edit-error").textContent="";
+      delete document.getElementById("loan-body").dataset.loanStart;
+      for(const id of ["insurance-info","loan-body","stock-section","private-inbox-body"])document.getElementById(id).textContent="본인 연결 후 확인할 수 있습니다.";
+      localInbox?.(false);
+      off?.();
+    }
+    function openFinance(valid){
+      if(!valid()||!navigator.onLine)return;
+      if(financeAllowed())return;
+      lockFinance();
+      ownerSession=valid;
+      document.getElementById("asset-section").dataset.owner="yes";
+      document.getElementById("offline-note").hidden=false;
+      localInbox?.(true);
+      ledgerStart?.();
     }
     function summaryCard(label,value,note,className){
       var box=make("article","summary-card "+(className||""));
@@ -1290,6 +1352,7 @@
       card.append(list);
     }
     function renderSummary(){
+      if(!financeAllowed())return;
       var host=document.getElementById("summary"); host.replaceChildren();
       var naver=cardPaymentDue(CARDS.find(card=>card.id==="naver"));
       var mm=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mine"));
@@ -1481,6 +1544,7 @@
       var li=make("li"); li.append(make("time","",date||""),make("span","",expenseMemo(memo)||"생활비"),make("strong",amount<0?"credit":"",signedWon(amount))); return li;
     }
     function renderList(){
+      if(!financeAllowed())return;
       var host=document.getElementById("card-list"); var openIds=new Set(Array.from(host.querySelectorAll("details[open]")).map(function(node){return node.dataset.cardId;})); host.replaceChildren();
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var checks=statementChecks();
@@ -1519,6 +1583,7 @@
       });
     }
     function renderForm(){
+      if(!financeAllowed())return;
       var host=document.getElementById("review-list"); host.replaceChildren(); var items=unresolved();
       var caption=document.getElementById("review-caption");
       caption.textContent=items.length?items.length+"건 확인 필요":firebaseReady?"확인 완료":syncState==="connecting"?"조회 중":"조회 불가";
@@ -1609,6 +1674,7 @@
       return latest;
     }
     function renderUpcoming(){
+      if(!financeAllowed())return;
       var today=SEOUL_DATE.format(new Date()), month=today.slice(0,7), cycle=currentBillingCycle(today);
       var loanDate=document.querySelector("[data-loan-start]")?.dataset.loanStart;
       var lifeDate=(today.slice(8)<="10"?month:shiftMonth(month,1))+"-10";
@@ -1664,6 +1730,7 @@
       };
     }
     function renderHomeAudit(){
+      if(!financeAllowed())return;
       var host=document.getElementById("home-ledger-audit");
       if(!firebaseReady){host.textContent="정합성 확인 대기";return;}
       var audit=ledgerAudit();
@@ -1672,6 +1739,7 @@
         " · 명세서 확인 "+audit.statementDiscrepancies+" · 실제 수신 누락은 원본 대조 필요";
     }
     function renderHomeFinance(){
+      if(!financeAllowed())return;
       var host=document.getElementById("home-finance-status");
       if(!firebaseReady){host.textContent=syncState==="connecting"?"장부 확인 중":"장부 연결 확인 필요";return;}
       var cycle=currentBillingCycle(SEOUL_DATE.format(new Date()));
@@ -1701,6 +1769,7 @@
       });
     }
     function renderReference(event){
+      if(!financeAllowed())return;
       var line=document.getElementById("latest-reference");
       line.textContent=event?[syncStamp(event.at),event.card,Number.isFinite(event.amount)?signedWon(event.amount):"",event.content].filter(Boolean).join(" · "):firebaseReady?"최근 반영된 카드 거래 없음":"최근 반영 기록 확인 중";
     }
@@ -1721,6 +1790,7 @@
       details.append(summary,body); return details;
     }
     function renderBenefits(){
+      if(!financeAllowed())return;
       var host=document.getElementById("benefit-list"); host.replaceChildren();
       var naverMonth=shiftMonth(activeCycle.slice(0,7),-1), spend=naverBenefitSpend(naverMonth);
       var naver=benefitCard("네이버 현대카드 Edition 1","전월 30만원 기준","포인트 적립",[
@@ -1782,6 +1852,7 @@
       return bar;
     }
     function renderLivingAnalysis(){
+      if(!financeAllowed())return;
       var host=document.getElementById("living-analysis"), budget=LIVING_EXPENSE.budget;
       var table=make("table","living-table"), head=make("thead"), names=make("tr"), body=make("tbody");
       ["결제월","생활비 소비","예산 잔여"].forEach(function(name){
@@ -1864,6 +1935,7 @@
       return {paid:paid,total:total,label:label,remaining:remaining};
     }
     function renderInsurance(){
+      if(!financeAllowed())return;
       const own=document.getElementById("insurance-info"),tabs=document.getElementById("members");
       const opened=new Set([...own.querySelectorAll("details[open]")].map(d=>d.dataset.policy));
       tabs.replaceChildren();own.replaceChildren();
@@ -1907,6 +1979,7 @@
       });
     }
     function renderBillingView(event){
+      if(!financeAllowed())return;
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
       var bounds=billingCycleBounds(current);
       activeCycle=viewedCycle||current;
@@ -1915,6 +1988,7 @@
       renderHeader(event,bounds); renderList(); renderSummary(); renderBenefits(); renderLivingAnalysis(); renderInsurance();
     }
     function chooseBillingView(offset){
+      if(!financeAllowed())return;
       var current=currentBillingCycle(SEOUL_DATE.format(new Date()));
       var bounds=billingCycleBounds(current);
       var next=shiftMonth(activeCycle.slice(0,7),offset)+"-10";
@@ -1923,6 +1997,7 @@
       renderBillingView(latestReference());
     }
     function renderAll(){
+      if(!financeAllowed())return;
       var event=latestReference();
       renderBillingView(event); renderForm(); renderUpcoming(); renderHomeFinance(); renderHomeAudit(); renderReference(event);
     }
@@ -1985,13 +2060,15 @@
     }
     async function commitRow(key,expected,change){
       if(!firebaseReady||!firebaseApi||!key)throw Error();
+      const guard=ownerSession;
+      if(!financeAllowed())throw Error();
       var version=rowVersion(expected);
       var ref=firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+key);
       var result=await firebaseApi.runTransaction(ref,current=>{
-        if(current?.dashboardDeleted||rowVersion(current)!==version)return;
+        if(guard!==ownerSession||!financeAllowed()||current?.dashboardDeleted||rowVersion(current)!==version)return;
         return change(current);
       },{applyLocally:false});
-      if(!result.committed)throw Error();
+      if(guard!==ownerSession||!financeAllowed()||!result.committed)throw Error();
       if(rowVersion(records.transactions[key])===version)records.transactions[key]=result.snapshot.val();
       renderAll();
     }
@@ -2027,6 +2104,7 @@
       }finally{button.disabled=submit.disabled=false;}
     }
     function openEntryEditor(item){
+      if(!financeAllowed()||!firebaseReady)return;
       editOriginal=records.transactions[item.key]||null;
       editingEntry=item;
       var form=document.getElementById("entry-edit-form");
@@ -2049,7 +2127,7 @@
       var form=event.currentTarget, fields=form.elements;
       var error=document.getElementById("entry-edit-error");
       var item=editingEntry;
-      if(!item||!firebaseReady||!firebaseApi){error.textContent="연결 후 다시 시도해 주세요.";return;}
+      if(!item||!financeAllowed()||!firebaseReady||!firebaseApi){error.textContent="연결 후 다시 시도해 주세요.";return;}
       var memo=standardDetail(fields.memo.value,item);
       var amount=fields.amount.valueAsNumber;
       if(!memo||!Number.isSafeInteger(amount)||amount===0||(item.fxCurrency?amount<0||amount>50000000:Math.sign(amount)!==Math.sign(billedAmount(item)))){
@@ -2067,9 +2145,10 @@
       error.textContent="";
       try{
         var ref=firebaseApi.ref(firebaseApi.database,DB_PATH+"/transactions/"+item.key);
+        const guard=ownerSession;
         var expected=editOriginal,wasStored=!!expected;
         var result=await firebaseApi.runTransaction(ref,function(current){
-          if(current?.dashboardDeleted||rowVersion(current)!==rowVersion(expected)||(current?editVersion(current)!==editVersion(item):wasStored)) return;
+          if(guard!==ownerSession||!financeAllowed()||current?.dashboardDeleted||rowVersion(current)!==rowVersion(expected)||(current?editVersion(current)!==editVersion(item):wasStored)) return;
           var base=Object.assign({},current||item);
           if(!current){
             delete base.key;
@@ -2095,6 +2174,7 @@
           base.updatedAt=Date.now();
           return base;
         },{applyLocally:false});
+        if(guard!==ownerSession||!financeAllowed())return;
         if(!result.committed){
           error.textContent="다른 화면에서 먼저 수정했습니다. 창을 닫고 다시 열어 주세요."; return;
         }
@@ -2102,18 +2182,21 @@
         if(editingEntry===item)document.getElementById("entry-editor").close();
         renderAll();
       }catch(e){
-        error.textContent="저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.";
+        if(editingEntry===item)error.textContent="저장하지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.";
       }finally{
         submit.disabled=false;
       }
     }
     async function queueRawMessage(messageKey,item){
+      const guard=ownerSession;
+      if(!financeAllowed())return;
       var text="새 형식 금융문자 분석 및 대시보드 반영 요청\n발신 카드사: "+String(item.source||"미확인")+"\n\n"+normalizeText(item.text,2000);
       var now=Date.now(),data={text:text,createdAt:now,updatedAt:now,status:"pending"};
       if(!firebaseReady||!firebaseApi){alert("온라인 연결 후 다시 시도해주세요.");return;}
       try{
         var updateRef=firebaseApi.push(firebaseApi.ref(firebaseApi.database,DB_PATH+"/updates"));
         await firebaseApi.set(updateRef,data);
+        if(guard!==ownerSession||!financeAllowed())return;
         await firebaseApi.update(firebaseApi.ref(firebaseApi.database,DB_PATH+"/messages/"+messageKey),{status:"processed",updatedAt:Date.now()});
       }catch(error){alert("분석 요청을 저장하지 못했습니다. 연결 상태를 확인해주세요.");}
     }
@@ -2138,7 +2221,7 @@
       setTimeout(function(){renderAll();refreshAtSeoulMidnight();},Math.max(1000,midnight+86400000-Date.now()+100));
     }
     window.addEventListener("hashchange",showDashboardView);
-    renderAll();
+    lockFinance();
     showDashboardView();
     refreshAtSeoulMidnight();
     (async function(){
@@ -2148,11 +2231,17 @@
         var database=dbModule.getDatabase(appModule.initializeApp(firebaseConfig));
         firebaseApi={database:database,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
         var dataRef=dbModule.ref(database,DB_PATH);
-        dbModule.onValue(dataRef,function(snapshot){
+        ledgerStart=()=>{
+          const session=ownerSession;
+          if(!financeAllowed()||ledgerOff)return;
+          ledgerOff=dbModule.onValue(dataRef,function(snapshot){
+          if(session!==ownerSession||!financeAllowed())return;
           records={transactions:{},updates:{},messages:{},statementChecks:{}};
           if(snapshot.exists()){var value=snapshot.val()||{}; records.transactions=value.transactions||{}; records.updates=value.updates||{}; records.messages=value.messages||{}; records.statementChecks=value.statementChecks||{};}
           firebaseReady=true; syncState="online"; renderAll();
-        },function(){firebaseReady=false;syncState="error";renderAll();});
+          },function(){if(session===ownerSession)lockFinance()});
+        };
+        ledgerStart();
       }catch(error){firebaseReady=false;syncState="offline";renderAll();}
     })();
   </script>
@@ -2241,6 +2330,7 @@
     return {...validateState({snapshot:stored.snapshot,decisions:stored.decisions}),migrated:stored.migrated};
   }
   function saveState(next,message){
+    if(!financeAllowed())return;
     try{
       if(localStorage.getItem(storageKey)!==storedRaw){
         refresh("다른 탭의 변경을 반영했습니다. 다시 시도해 주세요.");return;
@@ -2367,6 +2457,7 @@
     renderMail(snapshot,decisions,openId);
   }
   function renderCalendarSummary(snapshot){
+    if(!financeAllowed())return;
     const host=document.getElementById("home-calendar-summary");
     if(!snapshot){host.textContent="개인 일정 · 가져온 자료 없음";return;}
     const today=SEOUL_DATE.format(new Date());
@@ -2376,6 +2467,7 @@
     host.textContent="가져온 개인 일정 · 30일 "+count+"건 · "+displayTime.format(new Date(snapshot.checkedAt))+" 확인";
   }
   function render(message){
+    if(!financeAllowed())return;
     renderCalendarSummary(state.snapshot);
     const openId=inbox.querySelector(".private-mail[open]")?.dataset.mailId;
     inbox.replaceChildren();
@@ -2391,6 +2483,7 @@
     }
   }
   function refresh(message){
+    if(!financeAllowed())return;
     revision++;
     try{
       storedRaw=localStorage.getItem(storageKey);
@@ -2404,7 +2497,11 @@
   window.addEventListener("storage",event=>{
     if(event.key===storageKey||event.key===legacyKey||event.key===null) refresh();
   });
-  refresh();
+  localInbox=active=>{
+    revision++;state=storedRaw=null;
+    if(active&&financeAllowed())refresh();
+  };
+  if(financeAllowed())refresh();
 })();
   </script>
   <script>
@@ -2829,7 +2926,7 @@
     host.hidden=true;
     const section=host.closest("details");
     if(section)section.hidden=true;
-    if(data?.version!==2||!Number.isSafeInteger(data.checkedAt)||data.checkedAt>Date.now()+60000||
+    if(!financeAllowed()||data?.version!==2||!Number.isSafeInteger(data.checkedAt)||data.checkedAt>Date.now()+60000||
        Date.now()-data.checkedAt>8*60000||!data.allowance||!data.living)return;
     if(typeof window!=="undefined")window.ownerBalances?.(data);
     if(section)section.hidden=false;
@@ -2914,9 +3011,12 @@ function setupAgenda(){
       for(const action of actions){
         const kind=dailyKinds.get(action.kind),origin=channels.get(action.id.split("-")[0]),item=el("div",null,"report-request");
         item.id="request-"+action.id;
-        item.append(el("strong",origin+" · "+kind),el("small","답변 대기 · 담당 채팅에서 답변"));
+        const task={approval:"승인 여부 결정",decision:"처리 방향 선택",information:"요청 정보 확인"}[action.kind];
+        const day=action.id.split("-")[1];
+        const line=origin+" · "+task;
+        item.append(el("strong",line),el("small",day.slice(4,6)+"/"+day.slice(6)+" 요청 · 담당 채팅에서 답변"));
         section.append(item);
-        const a=el("a",origin+" · "+kind+" 필요  ›","action-link");
+        const a=el("a",line+"  ›","action-link");
         a.href="#report-daily";
         a.onclick=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>byId(item.id)?.scrollIntoView({block:"center"})));
         home.append(a);
@@ -2960,7 +3060,10 @@ function setupAgenda(){
       const blocked=r.failureReason==="usage_limit"&&r.execution==="requested"&&!r.startedAt;
       const result=r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
       const status=blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"||r.status==="quiet"?result:r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
-      const header=el("summary");header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status));fold.append(header);
+      const header=el("summary");const tone=blocked||r.status==="failed"||r.delivery==="failed"?"failure":
+        ["scheduled","running"].includes(r.status)&&status!=="실행 확인 중"?"normal":
+        ["completed","quiet"].includes(r.status)&&["confirmed","quiet"].includes(r.result)?"success":"attention";
+      header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status,tone));fold.append(header);
       const fmt=x=>Number.isFinite(parse(x))?stamp(parse(x)):"미확인";
       const next=list.filter(x=>x.job.id===job.id&&x.t>t).map(x=>x.t).sort((a,b)=>a-b)[0];
       for(const [k,v] of [["예정",stamp(t)],["시작",fmt(r.startedAt)],["종료",fmt(r.finishedAt)],["결과",result],["전달",r.delivery==="confirmed"?"확인":r.delivery==="failed"?"실패":"미확인"],["다음 예정",next?stamp(next):parse(job.nextAt)>t?fmt(job.nextAt):"미확인"]]){
@@ -3123,7 +3226,7 @@ function setupAgenda(){
     const now=Date.now(),today=Math.floor((now+32400000)/86400000)*86400000-32400000,end=today+30*86400000;
     const checked=parse(cache?.checkedAt),data=connected&&navigator.onLine&&cache?.version===1&&checked<=now+60000&&cache.checkedAt.length>10?cache:null;
     const offline=!navigator.onLine||data?.offline===true;
-    const state=(offline?"오프라인 · ":"")+(data?(now-checked>480000?"갱신 지연 · ":"")+stamp(checked)+" 맥 집계 · 한국 시간":cache?"요약 형식 확인 필요":reason);
+    const state=(offline?"오프라인 · ":"")+(data?(now-checked>480000?"갱신 지연 · ":"")+stamp(checked)+" 갱신":cache?"요약 형식 확인 필요":reason);
     byId("agenda-status").textContent=state;
     const home=byId("agenda-brief"),detail=byId("agenda-list");
     const opened=new Set([...detail.querySelectorAll("details[open]")].map(n=>n.dataset.group));
@@ -3251,6 +3354,7 @@ const updateAgenda=setupAgenda();
   let stop,epoch=0,previous;
   function reset(message,all){
     ++epoch;
+    lockFinance();
     stop?.();stop=null;window.ownerBrief?.(null);updateAgenda.connection(false);
     if(all)window.clearDashboardGmail?.();
     renderTossAccount(null);
@@ -3328,6 +3432,11 @@ const updateAgenda=setupAgenda();
       try{
         if(!await window.isDashboardOwner(user)){deny();return}
         if(!current())return;
+        const until=Date.parse((await user.getIdTokenResult()).expirationTime);
+        if(!current())return;
+        if(!Number.isFinite(until)||until<=Date.now()){deny();return}
+        const deadline=setTimeout(()=>{if(current()){lockFinance();updateAgenda(null);if(navigator.onLine)change(auth.currentUser);else connection(false)}},until-Date.now());
+        const refreshTimer=setTimeout(()=>{if(current()&&navigator.onLine)user.getIdToken().catch(()=>{})},Math.max(1000,until-Date.now()-55000));
         show("맥 Mail 연결 중");
         let live=false,expiry,offAccount,revision=0;
         function clearAccount(){
@@ -3339,7 +3448,7 @@ const updateAgenda=setupAgenda();
           if(!live||!current()||!navigator.onLine)return;
           const seq=revision;
           offAccount=dbSdk.onValue(dbSdk.ref(db,root+"/tossAccount"),snap=>{
-            if(!current()||revision!==seq||!live||!navigator.onLine)return;
+            if(!current()||revision!==seq||!live||!financeAllowed())return;
             const value=snap.val();
             clearTimeout(expiry);renderTossAccount(value);
             const remaining=value?.checkedAt+480000-Date.now();
@@ -3352,16 +3461,21 @@ const updateAgenda=setupAgenda();
         const connection=active=>{
           if(!current())return;
           const seq=++sequence;unsubscribe?.();unsubscribe=null;
-          window.ownerBrief?.(null);live=active&&navigator.onLine;updateAgenda.connection(live);watchAccount();
+          lockFinance(true);clearAccount();
+          live=active&&navigator.onLine&&Date.now()<until;updateAgenda.connection(live);
           if(!live){
             list.replaceChildren();status.textContent="연결 확인 중";document.getElementById("agenda-mail").replaceChildren();return;
           }
+          const valid=()=>current()&&live&&seq===sequence&&navigator.onLine&&Date.now()<until;
           unsubscribe=dbSdk.onValue(dbSdk.ref(db,root),snapshot=>{
-            if(current()&&live&&seq===sequence&&navigator.onLine)render(snapshot,()=>current()&&live&&seq===sequence);
+            if(!valid())return;
+            openFinance(valid);
+            if(!offAccount)watchAccount();
+            render(snapshot,valid);
           },()=>{if(seq===sequence)deny()});
         };
         let dbOnline=false;
-        const lose=()=>connection(false),resume=()=>connection(dbOnline);
+        const lose=()=>connection(false),resume=()=>{if(!current())return;if(Date.now()>=until){change(auth.currentUser);return}connection(dbOnline)};
         const offConnection=dbSdk.onValue(dbSdk.ref(db,".info/connected"),s=>{
           dbOnline=s.val()===true;connection(dbOnline);
         },()=>{dbOnline=false;connection(false)});
@@ -3370,12 +3484,12 @@ const updateAgenda=setupAgenda();
         const dispose=()=>{
           window.removeEventListener("offline",lose);
           window.removeEventListener("online",resume);
-          ++sequence;live=false;clearAccount();unsubscribe?.();offConnection();
+          clearTimeout(deadline);clearTimeout(refreshTimer);++sequence;live=false;clearAccount();unsubscribe?.();offConnection();
         };
         if(current())stop=dispose;else dispose();
       }catch{deny()}
     }
-    authSdk.onAuthStateChanged(auth,change,()=>reset("인증 확인 실패",true));
+    authSdk.onIdTokenChanged(auth,change,()=>reset("인증 확인 실패",true));
     button.onclick=async()=>{
       button.disabled=true;
       const signingOut=!!auth.currentUser;
