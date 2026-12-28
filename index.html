@@ -1341,11 +1341,11 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
       let total=0,n=0;
       for(const s of stocks){
         const v=q?.prices?.[s.symbol];
-        const known=!s.candidate&&valid(v);
-        const paired=known&&valid(fx)&&fmt(v.at).slice(0,10)===fmt(fx.at).slice(0,10)&&!v.failed&&!fx.failed;
+        const known=valid(v);
+        const paired=!s.candidate&&known&&valid(fx)&&fmt(v.at).slice(0,10)===fmt(fx.at).slice(0,10)&&!v.failed&&!fx.failed;
         if(paired){n++;total+=s.qty*v.price*fx.price}
-        point(saving,(s.candidate?"후보 ":"")+s.symbol+" · 약 "+s.qty+"주",known?"USD "+v.price:"미확인",
-          s.candidate?"종목 미확정 · 합산 제외":known?info(v)+(paired?" · 약 "+money(Math.round(s.qty*v.price*fx.price)):" · 평가 제외"):"시세 조회 대기");
+        point(saving,s.candidate?s.symbol+" · 보유 미확인":s.symbol+" · 약 "+s.qty+"주",known?"USD "+v.price:"미확인",
+          s.candidate?"후보 시세 · 합산 제외"+(known?" · "+info(v):" · 조회 실패"):known?info(v)+(paired?" · 약 "+money(Math.round(s.qty*v.price*fx.price)):" · 평가 제외"):"시세 조회 대기");
       }
       point(saving,"USD 1",valid(fx)?fx.price+"원":"환율 미확인",valid(fx)?info(fx):"");
       point(saving,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
@@ -3119,7 +3119,7 @@ function setupAgenda(){
     }
     if(brief)for(const row of brief.questions||[])append(row.question,"자산 · 기준 확인");
     if(noteCurrent(parse(data.sources?.notes?.checkedAt),now))for(const r of data.notes||[]){
-      if(r.clarify===true&&r.named===true)append(r.short,"메모 · 내용 확인");
+      if(r.clarify===true&&r.named===true)append(r.short,"메모 · "+(r.locator||"내용 확인"));
     }
     if(!eligible||!known||!state)section.append(el("p","오늘 일일보고의 미답 여부는 아직 확인되지 않았습니다.","subtle"));
     else section.append(el("p",stamp(asOf)+" 보고 기준 · "+(unknown?unknown+"건의 질문 내용 확인 대기":actions.length?"미답 "+actions.length+"건":"미답 없음")+(source==="partial"?" · 일부 확인":""),"subtle"));
@@ -3190,7 +3190,8 @@ function setupAgenda(){
     const at=parse(month?.checkedAt);
     const cached=ready&&Number.isFinite(at)&&at<=now+60000&&Array.isArray(month.items??[])&&month.count===(month.items??[]).length;
     const bounds=cached&&parse(month.from)<=first&&parse(month.to)>=next;
-    const rows=ready?events.rows.slice():[];
+    const rolling=cached&&month.revision===2&&parse(month.liveAt)===events.atSource&&!events.issue&&!events.missing;
+    const rows=ready&&!rolling?events.rows.slice():[];
     const live=events.atSource, liveDay=Math.floor((live+32400000)/DAY)*DAY-32400000;
     if(cached){
       const all=(month.items||[]).map(m=>({title:m.title,at:parse(m.start),until:parse(m.endExclusive),dayOnly:m.start?.length===10})).filter(m=>Number.isFinite(m.at)&&m.until>=m.at&&/^[가-힣 ]{1,44}$/.test(m.title));
@@ -3198,6 +3199,7 @@ function setupAgenda(){
       for(const e of all){
         const hits=rows.filter(r=>key(r)===key(e));
         const within=!events.missing&&!events.issue&&e.at<liveDay+30*DAY&&(e.at>=liveDay||e.until>liveDay);
+        if(rolling){rows.push(e);continue}
         if(!within){if(!rows.some(r=>!r.cached&&key(r)===key(e)))rows.push({...e,cached:true})}
         else if(hits.length===1&&all.filter(r=>key(r)===key(e)).length===1&&!/일정명 확인/.test(e.title))hits[0].title=e.title;
       }
@@ -3245,7 +3247,8 @@ function setupAgenda(){
       for(const e of on(day)){const link=node(e,"date-item");link.textContent=e.title;cell.append(link)}
       grid.append(cell)
     }
-    cal.append(el("p",bounds?"월간 "+stamp(at)+" 기준"+(month.partial||now-at>480000?" · 일부 갱신 대기":""):"월 전체 미확인 · 조회된 일정만 표시","subtle"));
+    if(rolling)cal.append(el("p",dateTag(liveDay)+" – "+dateTag(liveDay+29*DAY)+" 일정 · "+stamp(live)+" 조회","subtle"));
+    cal.append(el("p",bounds?"월 전체·상세명 "+stamp(at)+" 기준"+(month.partial||now-at>480000?" · 일부 갱신 대기":""):"월 전체 미확인 · 조회된 일정만 표시","subtle"));
     const memo=el("section",null,"block memo-panel");memo.id="home-notes";
     const bar=el("div",null,"month-head");bar.append(el("h2","메모"),el("small",Number.isFinite(notes.atSource)?"("+local(notes.atSource).slice(5,16).replace(/[-T]/g,".")+" 기준)":"점검 시각 미확인"));memo.append(bar);
     if(notes.issue||notes.invalid||notes.missing)memo.append(el("p",notes.issue||"메모 조회 확인 필요"));
