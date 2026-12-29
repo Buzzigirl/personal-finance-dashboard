@@ -780,6 +780,16 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 #insurance-info .policy-fold{margin:0;background:transparent}
 #insurance-info .policy-fold:not([open]){border:none}
 #insurance-info .policy-head{overflow-wrap:anywhere}
+#insurance-info .policy-totals{grid-column:1/-1;display:grid;gap:5px;padding:14px;margin:12px 0;background:#edf4ff;border-radius:14px;font-variant-numeric:tabular-nums}
+#insurance-info .policy-totals strong{color:#124391;font-size:1.04rem}
+#insurance-info .policy-totals span,#insurance-info .policy-totals small{font-size:.84rem;line-height:1.5;color:#364e70;overflow-wrap:anywhere}
+#insurance-info .policy-check{color:#774309;background:#fff5dc;padding:6px 8px;border-radius:7px;overflow-wrap:anywhere}
+#insurance-info .policy-history{border-left:3px solid #8aa3c6;padding-left:9px;color:#354d6d}
+#insurance-info .term-track .old-estimate{background:repeating-linear-gradient(120deg,#7a92af 0 3px,#d6e1ee 3px 6px)}
+#insurance-info .policy-fold summary small{white-space:normal;overflow-wrap:anywhere}
+#insurance-info .policy-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#insurance-info .policy-head>*{min-width:0}
+#insurance-info .policy-product,#insurance-info .term-caption{word-break:keep-all;overflow-wrap:anywhere}
 #insurance-info article .policy-head span:first-child{white-space:normal}
 #loan-section>.update-body{padding:16px}
 
@@ -2627,7 +2637,7 @@ SOFTWARE.
       var month=shiftMonth(activeCycle.slice(0,7),-1);
       var items=billingItems("naver",activeCycle), used=new Set();
       var scheduled=activeCycle>BILLING_CYCLE?naverSchedulePayments(items,month):null;
-      document.getElementById("insurance-period").textContent=Number(month.slice(5))+"월 보험료";
+      document.getElementById("insurance-period").textContent=month.replace("-",".")+" 보험료 · 카드 이용월 기준";
       function premium(id){
         var expense=FIXED_EXPENSES.find(row=>row.id===id);
         var payment=fixedPayment(expense,month,activeCycle,items,used,scheduled);
@@ -2638,11 +2648,29 @@ SOFTWARE.
         const pendingText=!validDay?"결제일 미확인":deadline<today?"예정일 경과 · 결제 미확인":"결제 예정";
         var status=payment.deleted?{tone:"",text:"결제 기록 삭제됨"}:payment.checked?{tone:"paid",text:payment.date+" 카드 결제 확인"}:
           activeCycle<BILLING_CYCLE?{tone:"",text:"결제 기록 없음"}:{tone:"pending",text:payment.date+" "+pendingText};
-        return {item:payment.item,expense:expense,amount:payment.amount,status:status,checked:payment.checked};
+        const direct=payment.checked&&payment.item?.status==="approved"&&payment.item.ledgerKind!=="fixed"&&transactionMonth(payment.item)===month&&items.includes(payment.item)&&matchesFixedExpense(expense,payment.item);
+        if(payment.checked&&!direct)status={tone:"",text:payment.date+(payment.item?.ledgerKind==="fixed"?" 기준표 기록":" 결제 후보 · 대조 필요")};
+        return {item:payment.item,expense:expense,amount:payment.amount,status,checked:payment.checked,direct};
       }
       var medical=premium("indemnity"), driver=premium("driver"), first=premium("child-insurance");
       const overview=make("div","family-summary");
       own.append(overview);
+      const all=brief.policies.flat().filter(Boolean),monthlyOnly=all.filter(c=>c.monthly>0&&!c.annual&&!c.once&&!c.payment?.paidUpReportedMonth);
+      const subtotal=monthlyOnly.reduce((n,c)=>n+c.monthly,0);
+      const totals=make("section","policy-totals");
+      totals.append(make("strong","",monthlyOnly.length?"월납 "+monthlyOnly.length+"계약 · "+money(subtotal):"월납 확인 자료 없음"));
+      const approved=[medical,driver,first].filter(v=>v.direct);
+      const fixed=[medical,driver,first].filter(v=>v.checked&&v.item?.ledgerKind==="fixed");
+      if(approved.length)totals.append(make("span","card-approved","카드 승인 "+approved.length+"건 · "+money(approved.reduce((n,v)=>n+v.amount,0))+(first.direct?" · 첫째 합산 1건 포함":"")));
+      if(fixed.length)totals.append(make("span","card-fixed","과거 기준표 "+fixed.length+"건 · 실제 카드 승인과 구분"));
+      if(!approved.length&&!fixed.length)totals.append(make("span","","선택 월 카드 승인 미확인"));
+      const debit=monthlyOnly.find(c=>c.review?.debitDay);
+      if(debit&&month>=debit.start?.slice(0,7)&&(!debit.payEnd||month<=debit.payEnd))
+        totals.append(make("span","","자동이체 약정 "+money(debit.monthly)+" · 매월 "+debit.review.debitDay+"일 · 출금 미확인"));
+      totals.append(make("small","","월납 기준액과 카드 승인은 합산하지 않습니다. 보험사 수납월은 별도 확인이 필요합니다."));
+      const nextCheck=all.find(c=>c.once&&c.review?.check);
+      if(nextCheck)totals.append(make("small","policy-check",nextCheck.label+" · "+nextCheck.review.check+" · 만기 "+(nextCheck.end||"미확인")));
+      own.append(totals);
       for(const [role,title] of ["본인","첫째","둘째","배우자"].entries()){
         const group=make("section","policy-group");
 
@@ -2661,7 +2689,7 @@ SOFTWARE.
         group.append(make("h3","",title+(role===2?" · 미가입":role===3?" · 관리 대기":sum?" · 월 "+money(sum):"")));
         if(policies.length)group.append(make("p","subtle",modes.filter(x=>x[1]>0).map(([label,n])=>label+" "+n+"건").join(" · ")));
         if(role===1){
-          const line=make("div","policy-head","합산 "+money(first.amount)+" · "+first.status.text);
+          const line=make("div","policy-head","합산 "+money(first.amount)+" · "+first.status.text+" · 개별 수납월 미확인");
           group.append(line);appendEditButton(line,first.item)
         }
         const rank=p=>{if(Number.isInteger(p.order))return p.order-1;const i=["종신","통합","암","운전자","자동차"].findIndex(k=>p.label.includes(k));return i<0?5:i};
@@ -2691,11 +2719,19 @@ SOFTWARE.
             if(p?.paid!=null)d.append(make("p","cycle-paid","보험 자료"+(p.date?" "+p.date+" 기준":"")+" · "+(inMonth?"이번 회차 ":"")+"납입 "+money(p.paid)));
             if(!inMonth&&!reported&&!c.once&&!c.annual)d.append(make("p","cycle-unknown","선택 회차 납입 미확인"));
           }
-          if(match===driver&&month>=detailsRef.field15){
+          const info=c.review;
+          if(info){
+            if(info.years)d.append(make("p","",info.years+"년 "+(info.years===1&&!c.plannedTotal?"갱신 주기":"납입 기준")));
+            if(info.onceAt)d.append(make("p","cycle-paid",info.onceAt+" 일시납 기록 · 해당 보험기간 1회"));
+            if(info.periods?.length===3)d.append(make("p","","특약별 기록상 종료 · 가족배상 "+info.periods[0]+" · 일부 치료 "+info.periods[1]+" · 갱신형 특약 "+info.periods[2]));
+            d.append(make("p","",info.condition),make("p","policy-check","점검 · "+info.check));
+            if(info.cardBasis&&h?.round!=null)d.append(make("p","policy-history",info.cardBasis.month+" 구판 "+info.cardBasis.count+"회 = 과거 "+h.round+"회 + "+info.cardBasis.start+" 기준표 1건 + "+info.cardBasis.month+" 승인 1건. 보험사 확인 회차와 구분합니다."));
+          }
+          if(!info&&match===driver&&month>=detailsRef.field15){
             const progress=driverPremiumProgress(driver.expense,month);
             d.append(make("p","","납입 진행 "+progress.paid+" / "+progress.total+"회 · 카드 기록 기준"));
           }
-          const details=[c.start&&"가입 "+c.start,c.end&&"만기 "+c.end,c.term,c.renew&&"갱신 "+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
+          const details=[c.start&&"가입 "+c.start,c.end&&"만기 "+c.end,c.term,c.renew&&(role===1&&i===0?"일부 특약 기간 종료 ":"갱신 기준 ")+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
           const missing=[!c.start&&"가입일",!c.end&&"만기",!c.coverage&&"보장"].filter(Boolean);
           if(details.length)d.append(make("p","",details.join(" · ")));
           if(missing.length)d.append(make("p","policy-missing","미확인 · "+missing.join(", ")));
@@ -2704,7 +2740,9 @@ SOFTWARE.
           const sub=make("span","policy-rate",head.children[1].textContent);
           summary.append(main,sub);
           if(c.product)summary.append(make("span","policy-product",c.product));
-          if(reported)summary.append(make("small","",reported+" 사용자 확인"));
+          if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
+          if(reported)summary.append(make("small","",reported+" 완납 확인 · 최종 수납월 미확인"));
+          else if(c.once&&info?.onceAt)summary.append(make("small","",info.onceAt+" 기간 일시납 · 자동갱신 미확인"));
           else if(c.monthly){
             const trackHost=make("div","compact-track");
             const start=c.payStart||c.start;
@@ -2714,11 +2752,17 @@ SOFTWARE.
                          make("span","",c.payEnd?"종료 "+c.payEnd.slice(0,7).replace("-","."):"종료 미확인"));
             summary.append(dates);
             const meter=trackHost.querySelector(".term-track");
+            if(meter&&round==null&&info?.past&&c.plannedTotal>0){
+              const bar=make("i","old-estimate");bar.style.width=Math.min(100,info.past.elapsed*100/c.plannedTotal)+"%";meter.prepend(bar);
+            }
             if(meter?.childElementCount)summary.append(meter);
-            summary.append(make("small","term-caption",(round!=null?"확인 "+round+"회":"회차 미확인")+(c.plannedTotal?" / 계획 "+c.plannedTotal+"회":"")+(meter?.querySelector("em")?" · 주황선 현재 월":"")));
+            if(info?.past)summary.append(make("small","policy-history",info.past.month+" 구판 예정 "+info.past.elapsed+"/"+c.plannedTotal+"회 · 실납 미확인"));
+            if(info?.cardBasis)summary.append(make("small","policy-history",info.cardBasis.month+" 카드 기준 "+info.cardBasis.count+"회 · 보험사 회차 미확인"));
+            summary.append(make("small","term-caption",(round!=null?((p?.round!=null?p.date:h?.date)||"과거")+" 확인 "+round+"회":"실납 회차 미확인")+(c.plannedTotal?" / 계획 "+c.plannedTotal+"회":"")+(meter?.querySelector("em")?" · 주황선 현재 월":"")));
             if(!c.payStart&&start)d.append(make("p","policy-missing","가입월 기준 · 실제 첫 납입월 미확인"));
           }
           if(c.monthly&&(match?.checked||p?.paid!=null&&p.date?.slice(0,7)===month))summary.append(make("small","","이번 회차 "+(match?.checked?match.status.text:money(p.paid))));
+          if(info&&c.once)summary.append(make("small","policy-check","점검 · "+info.check));
           fold.append(summary,...d.childNodes);d.append(fold);group.append(d);
         });
       }
