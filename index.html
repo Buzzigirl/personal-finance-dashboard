@@ -712,6 +712,13 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 .report-request{grid-template-columns:1fr;gap:6px}
 .report-request b,.report-request small{grid-column:1;grid-row:auto}
 .report-request b{justify-self:start;font-size:.8rem;height:auto;padding:5px 8px}
+ .policy-answers{min-width:0;overflow-wrap:anywhere;word-break:keep-all;margin-top:18px;line-height:1.55}
+.policy-answers h3,.policy-answers p{margin:6px 0}
+.policy-answers h4{margin:20px 0 3px;font-size:1rem;color:#105c4b}
+.policy-answers small{display:block;color:#465870;font-size:.88rem;margin-bottom:5px}
+.policy-answers .report-request{grid-template-columns:auto minmax(0,1fr);align-items:center;margin-top:6px;gap:6px 9px}
+.policy-answers .report-request span{font-size:.9rem;font-weight:600}
+.policy-answers .report-request small,.policy-answers .report-request strong{grid-column:1/-1}
 .report-request[data-kind=memo] b{background:#fff0b9;color:#693e00}
 .report-request[data-kind=주식] b,.report-request[data-kind=대출] b{background:#e5e2ff;color:#50349e}
 .report-request[data-kind=보험] b,.report-request[data-kind=저축] b{background:#dcf7ed;color:#065e45}
@@ -3816,7 +3823,10 @@ function setupAgenda(){
       if(ask(a.id,a.question,"일일보고 · "+detail[a.kind]))dailyCount++;
     }
     const assetQuestions=Array.isArray(brief?.questions)?brief.questions:null;
-    for(const r of assetQuestions||[]){
+    const detailRows=(assetQuestions||[]).filter(r=>r?.domain==="insurance"&&r.detailVersion!=null);
+    const insurance=detailRows.some(r=>r.detailVersion===2)?detailRows.filter(r=>r.detailVersion===2):detailRows;
+    const remaining=insurance.length?(assetQuestions||[]).filter(r=>r?.domain!=="insurance"):assetQuestions;
+    for(const r of remaining||[]){
       const hint=r.key==="saving"?"저축 · 월 납입 계획과 확인된 잔액을 구분하는 데 필요합니다.":"주식 · 맞으면 해당 티커를, 다르면 실제 티커를 알려주세요. 확인 전에는 평가액에서 제외합니다.";
       const extra=({insurance:"보험",loan:"대출",calendar:"일정",system:"시스템",command:"지휘부",report:"보고·예약",asset:"자산"})[r.domain];
       if(extra&&typeof extra==="string"){if(ask("asset:"+r.key,r.question,r.hint,extra))assetCount++;continue}
@@ -3834,10 +3844,35 @@ function setupAgenda(){
       const hint=loc?"":"메모에 남길 행동을 알려주세요.";
       if(ask("note:"+r.id,r.caption?r.short:prefix+r.short,r.caption?"메모 · "+r.caption:hint,"메모 · "+group))memoCount++;
     }
+    if(insurance.length){
+      const area=el("section",null,"policy-answers"),numbers=new Set(),facts=new Set();
+      let valid=true;
+      for(const group of insurance){
+        if(group.detailVersion!==2||!Array.isArray(group.items)||!group.items.length||!Array.isArray(group.keys)||!group.title||!group.document){valid=false;break}
+        const block=el("section");
+        block.append(el("h4",group.title),el("small","확인 자료 · "+group.document));
+        for(const row of group.items){
+          if(!Number.isSafeInteger(row?.number)||row.number<1||numbers.has(row.number)||!group.keys.includes(row.key)||!row.subject||typeof row.question!=="string"||!row.question.endsWith("?")){valid=false;break}
+          numbers.add(row.number);
+          const line=el("div",null,"report-request");
+          line.dataset.kind="보험";
+          line.append(el("b","보험 "+row.number),el("span",row.subject));
+          const fact=JSON.stringify([row.subject,row.known]);
+          if(row.known&&!facts.has(fact)){line.append(el("small","확인 · "+row.known));facts.add(fact)}
+          line.append(el("strong",row.question));block.append(line);
+        }
+        area.append(block);
+      }
+      const done=insurance.length===1&&insurance[0].detailVersion===2&&insurance[0].state==="resolved";
+      if(valid)area.prepend(el("p","아는 것만 여기 대화에서 ‘보험 "+Math.min(...numbers)+"번은 …’처럼 말씀해 주세요. 한 항목씩 답하셔도 됩니다."));
+      else area.replaceChildren(el("p",done?"남은 보험 질문이 없습니다.":"보험 질문을 확인할 수 없습니다. 자료를 다시 확인할 때까지 답변을 보류해 주세요."));
+      area.prepend(el("h3","보험 질문"+(valid?" "+numbers.size+"건":"")));
+      section.append(area);
+    }
     const counts=[];
     counts.push(dailyReady?"일일보고 "+stamp(asOf)+" 기준 · "+(actions.length?"미답 "+actions.length+"건":"미답 없음")+(actions.length>dailyCount?" (내용 확인 대기 "+(actions.length-dailyCount)+"건)":"")+(source==="partial"?" · 일부 확인":""):"오늘 일일보고의 미답 여부는 아직 확인되지 않았습니다.");
     if(scheduleCount)counts.push("일정 "+scheduleCount+"건");
-    counts.push(assetQuestions?"기타 확인 "+assetCount+"건"+(assetCount!==assetQuestions.length?" · 일부 미확인":""):"자산 질문 확인 대기");
+    counts.push(assetQuestions?"기타 확인 "+assetCount+"건"+(assetCount!==remaining.length?" · 일부 미확인":""):"자산 질문 확인 대기");
     const complete=noteReady&&meta.state==="observed"&&notes.length===data.counts?.notes&&memoCount===pending.length&&notes.every(r=>r?.named&&r.short&&Object.hasOwn(kinds,r.origin));
     counts.push(!noteReady?"메모 확인 대기":!complete?"메모 질문 "+memoCount+"건 표시 · 일부 미확인":notes.length?"메모 질문 "+memoCount+"건 · 미완료 할 일 "+(notes.length-pending.length)+"건":"메모에 미완료 할 일과 확인 질문이 없습니다.");
     const info=el("div",null,"question-sources");
