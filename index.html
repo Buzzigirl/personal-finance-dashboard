@@ -814,7 +814,15 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 .bank-sheet small{grid-column:1/-1;color:#4b6179;line-height:1.5;font-size:.82rem}
 .bank-sheet+.bank-sheet,.bank-line{border-top:1px solid #e2eaf2}
 </style>
-</head>
+<style>
+#sync-info{white-space:pre-line;line-height:1.6;max-width:min(90vw,24rem);overflow-wrap:anywhere}
+#sync-status{min-height:44px}
+#sync-status[data-state=pending]{color:#415976}
+#sync-status[data-state=pending]:before{content:"…";background:#415976}
+#policy-jump{appearance:none;-webkit-appearance:none;width:100%;max-width:100%;min-height:44px;font-size:16px;color:#174ca4;background:#f3f7ff;border:1px solid #bbcef1;border-radius:10px;padding:8px 30px 8px 10px;margin:4px 0 6px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:right 15px center,right 10px center;background-size:5px 5px;background-repeat:no-repeat}
+.policy-answers .report-request{scroll-margin-top:calc(76px + env(safe-area-inset-top));overflow-wrap:anywhere}
+.policy-answers .report-request:focus{outline:2px solid #185adb;outline-offset:2px}
+</style></head>
 <body>
 <!-- korea_bank_icons 1.0.0 · bank marks 088, 092
 MIT License
@@ -877,7 +885,7 @@ SOFTWARE.
       </nav>
       <strong class="brand" id="view-title">홈</strong>
       <button type="button" id="sync-status" class="header-sync" data-state="error" aria-expanded="false" aria-controls="sync-info"><b>—</b></button>
-      <div id="sync-info" hidden></div>
+      <div id="sync-info" role="status" aria-atomic="true" hidden></div>
     </header>
     <main>
       <div id="offline-note" class="offline">오프라인 모드입니다. 현재 입력한 내용은 다른 사용자와 공유되지 않으며 새로고침하면 사라질 수 있습니다.</div>
@@ -2479,6 +2487,10 @@ SOFTWARE.
       if(view==="loans"&&own&&brief)showMode(target?.closest("#equity-section")?2:target?.closest("#savings-section,#stock-section")?1:0);
       var disclosure=target?.closest("details");
       if(disclosure) disclosure.open=true;
+      if(fromNav===true){
+        window.scrollTo({top:financeAllowed()?restore:0,behavior:"instant"});
+        return;
+      }
       requestAnimationFrame(function(){
         if(ticket!==navigationId)return;
         if(fromNav!==true&&target&&!target.matches("[data-view]"))target.scrollIntoView({behavior:"instant",block:"start"});
@@ -3804,13 +3816,25 @@ function setupAgenda(){
     const cutoff=Math.floor((now+12600000)/86400000)*86400000-16200000;
     return Number.isFinite(at)&&at>=cutoff&&at<=now;
   }
-  let lastSuccess=NaN;
+// Classify the observation timestamp only. The current summary does not
+// attest that an individual observation belongs to a particular run.
+function observationState(at,now){
+  if(!Number.isFinite(at)||at>now)return "unknown";
+  const midnight=Math.floor((now+32400000)/86400000)*86400000-32400000;
+  const slot=midnight+16200000;
+  const required=now<slot+3600000?slot-86400000:slot;
+  if(at<required)return at>=required-900000?"unlinked":"late";
+  if(at>=slot-900000&&at<slot)return "grace";
+  return "current";
+}
+  let lastSuccess=NaN,lastRange="미확인";
   const DAY=86400000,local=ms=>new Date(ms+32400000).toISOString(),clock=ms=>local(ms).slice(11,19);
   const dateTag=ms=>local(ms).slice(5,10).replace("-","/"),days="일월화수목금토";
   let reportWeek=null,reportDay=null;
   const dailyKinds=new Map([["decision","판단"],["approval","승인"],["information","정보 확인"]]);
   function reports(data,today,now){
     const host=byId("reports"),old=new Set([...host.querySelectorAll("details[open]")].map(x=>x.id));
+    const chosen=byId("policy-jump")?.value,focused=host.contains(document.activeElement)?document.activeElement.id:"";
     host.replaceChildren();
     const waiting=!data;
     if(waiting){
@@ -3872,6 +3896,19 @@ function setupAgenda(){
     let insuranceReady=false;
     if(insurance.length){
       const area=el("section",null,"policy-answers"),numbers=new Set(),facts=new Set();
+      const jump=el("select");jump.id="policy-jump";jump.setAttribute("aria-label","계약과 주제로 보험 질문 찾기");
+      jump.add(new Option("계약·주제별 바로가기",""));
+      const links=new Map();
+      for(const group of insurance){
+        if(!Array.isArray(group.items))continue;
+        for(const r of group.items){
+          if(typeof r?.subject!=="string"||!Number.isSafeInteger(r.number))continue;
+          if(!links.has(r.subject))links.set(r.subject,new Map());
+          const topics=links.get(r.subject);
+          if(!topics.has(group.title))topics.set(group.title,[]);
+          topics.get(group.title).push(r.number);
+        }
+      }
       let valid=true;
       for(const group of insurance){
         if(group.detailVersion!==2||!Array.isArray(group.items)||!group.items.length||!Array.isArray(group.keys)||!group.title||!group.document){valid=false;break}
@@ -3882,6 +3919,7 @@ function setupAgenda(){
           numbers.add(row.number);
           const line=el("div",null,"report-request");
           line.dataset.kind="보험";
+          line.id="policy-q-"+row.number;line.tabIndex=-1;line.setAttribute("role","group");line.setAttribute("aria-label","보험 "+row.number+" · "+row.subject);
           line.append(el("b","보험 "+row.number),el("span",row.subject));
           const fact=JSON.stringify([row.subject,row.known]);
           if(row.known&&!facts.has(fact)){line.append(el("small","확인 · "+row.known));facts.add(fact)}
@@ -3891,12 +3929,28 @@ function setupAgenda(){
       }
       const done=insurance.length===1&&insurance[0].detailVersion===2&&insurance[0].state==="resolved";
       if(valid&&numbers.size===0)valid=false;
-      if(valid)area.prepend(el("p","아는 것만 여기 대화에서 ‘보험 "+Math.min(...numbers)+"번은 …’처럼 말씀해 주세요. 한 항목씩 답하셔도 됩니다."));
+      if(valid)area.prepend(el("p","참모장에게 “보험 "+Math.min(...numbers)+"번은 …”처럼 번호로 말씀해 주세요. 아는 항목만 답하셔도 됩니다."));
       else area.replaceChildren(el("p",done?"남은 보험 질문이 없습니다.":"보험 질문을 확인할 수 없습니다. 자료를 다시 확인할 때까지 답변을 보류해 주세요."));
       area.prepend(el("h3","보험 질문"+(valid?" "+numbers.size+"건":"")));
       insuranceReady=valid||done;
-      if(valid)record("보험",numbers.size);
+      if(valid){
+        for(const [subject,topics] of links){
+          const opt=el("optgroup");opt.label=subject;
+          for(const [title,ids] of topics)for(const id of ids)opt.append(new Option(id+"번 · "+title,String(id)));
+          jump.append(opt);
+        }
+        if(chosen&&numbers.has(Number(chosen)))jump.value=chosen;
+        jump.onchange=()=>{
+          const target=byId("policy-q-"+jump.value);
+          if(!target)return;
+          target.focus({preventScroll:true});target.scrollIntoView({block:"start",behavior:"instant"});
+          jump.value="";
+        };
+        area.querySelector("p").after(jump);
+        record("보험",numbers.size);
+      }
       section.append(area);
+      if(focused&&area.contains(byId(focused)))byId(focused).focus({preventScroll:true});
     }
     const counts=[];
     counts.push(dailyReady?"일일보고 "+stamp(asOf)+" 기준 · "+(actions.length?"미답 "+actions.length+"건":"미답 없음")+(actions.length>dailyCount?" (내용 확인 대기 "+(actions.length-dailyCount)+"건)":"")+(source==="partial"?" · 일부 확인":""):"오늘 일일보고의 미답 여부는 아직 확인되지 않았습니다.");
@@ -3912,7 +3966,7 @@ function setupAgenda(){
     if(partial)summary.append(el("small",count?"확인된 항목만 표시 · 일부 자료 확인 대기":"아직 확인되지 않은 자료가 있습니다."));
     const info=el("div",null,"question-sources");
     counts.forEach(text=>info.append(el("div",text)));section.append(info);
-    if(shown.size)section.append(el("p","통합상황실에 번호와 답을 알려주세요. 메모는 대상과 행동이 확인돼야 할 일로 분류합니다. 답변 접수와 완료는 별개입니다.","subtle"));
+    if(shown.size)section.append(el("p",(insuranceReady&&byKind.has("보험")?"":"참모장에게 번호와 답을 알려주세요. ")+(memoCount?"메모는 대상과 행동이 확인돼야 할 일로 분류합니다. ":"")+"답변 접수와 완료는 별개입니다.","subtle"));
     if(waiting)return;
     const monday=today-((new Date(today+32400000).getUTCDay()+6)%7)*DAY;
     if(reportDay<monday)reportDay=today;
@@ -3992,13 +4046,13 @@ function setupAgenda(){
     const first=start(offset),next=start(offset+1),month=data?.month?.source==="google-primary"?data.month:null;
     const at=parse(month?.checkedAt);
     // A monthly title belongs only to its reviewed snapshot. Rolling IDs are sequence numbers.
-    const cached=ready&&month?.revision===3&&Number.isFinite(at)&&at<=now+60000&&Array.isArray(month.items??[])&&month.count===(month.items??[]).length;
+    const cached=ready&&month?.revision===3&&Number.isFinite(at)&&at<=now+60000&&Array.isArray(month.items??[])&&month.count===(month.items??[]).length&&!rangeIssue.startsWith("일정 일부");
     const monthInfo=cached&&month.months?.[local(first).slice(0,7)];
     const observed=parse(monthInfo?.checkedAt);
     const bounds=cached&&parse(month.from)<=first&&parse(month.to)>=next&&Number.isFinite(observed);
     const rows=cached?(month.items||[]).map(m=>({title:m.title,at:parse(m.start),until:parse(m.endExclusive),dayOnly:m.start?.length===10})).filter(m=>Number.isFinite(m.at)&&m.until>=m.at&&typeof m.title==="string"&&m.title.length>0&&m.title.length<=100):[];
-    const todayInfo=cached&&month.months?.[dayInfoKey];
-    const sourceIssue=month?.retained||data?.sources?.events?.state!=="observed"||!noteCurrent(at,now);
+    const todayInfo=cached&&month.months?.[dayInfoKey]?.checkedAt===month.checkedAt;
+    const sourceIssue=calendarInvalid||month?.retained||data?.sources?.events?.state!=="observed"||!noteCurrent(at,now);
     rows.sort((a,b)=>Number(b.dayOnly)-Number(a.dayOnly)||a.at-b.at);
     const on=d=>rows.filter(e=>e.at<d+DAY&&(e.at>=d||e.until>d));
     const weekday=d=>new Date(d+32400000).getUTCDay();
@@ -4032,7 +4086,7 @@ function setupAgenda(){
       else if(e===upcoming)text.append(el("em","다음"));
       box.append(el("time",e.title==="시간 미정"?"미정":e.dayOnly?"종일":e.at<focusDay?"계속":clock(e.at).slice(0,5)),text);hero.append(box)
     }
-    if(!todays.length)hero.append(el("p",todayInfo?"표시할 일정이 없습니다.":"이 날짜의 일정은 미조회입니다."));
+    if(!todays.length)hero.append(el("p",todayInfo&&!sourceIssue?"표시할 일정이 없습니다.":"이 날짜의 일정은 미조회입니다."));
     const cal=el("section",null,"block month-list"),head=el("div",null,"month-head"),grid=el("div",null,"date-grid");
     function arrow(delta){
       const b=el("button",delta<0?"‹":"›");b.type="button";b.setAttribute("aria-label",delta<0?"이전 달":"다음 달");
@@ -4095,24 +4149,81 @@ function setupAgenda(){
   }
   let connected=false, timer=0, badSource="";
   const approvedLabels=["일정", "기념일", "공휴일", "문화·여가", "이용 종료", "이동 일정", "생활 서비스 예약", "모임·식사", "차량 관리", "이사 준비", "시간 미정", "할 일", "준비할 일", "신청할 일", "확인할 일", "정리할 일", "수령할 일", "제출할 일", "교체할 물품", "수리할 물품", "설치할 항목", "반납할 물품", "포장할 물품", "발송할 항목", "서류 처리", "배송·수령", "생활용품 정리", "디지털 기기 관리", "예약·이용권 확인", "생활용품 구매", "전자기기 구매", "운동용품 구매", "의류·잡화 구매", "생활용품 판매", "전자기기 판매", "운동용품 판매", "의류·잡화 판매"];
-  let calendarInvalid=true;
+  let calendarInvalid=true,rangeIssue="",lastTransfer=NaN;
+  function checkRange(m){
+    if(!m||m.revision!==3||m.source!=="google-primary"||!Number.isFinite(parse(m.checkedAt)))return "일정 원본 미확인";
+    const from=parse(m.from),to=parse(m.to),day=local(parse(m.checkedAt));
+    const bound=n=>Date.UTC(+day.slice(0,4),+day.slice(5,7)-1+n,1)-32400000;
+    if(!/^\d{4}-\d{2}-01$/.test(m.from)||!/^\d{4}-\d{2}-01$/.test(m.to)||!Number.isFinite(from+to)||from>bound(-1)||to<bound(14))return "일정 조회 범위 부족";
+    const rows=m.items??[];
+    if(!Array.isArray(rows)||m.count!==rows.length||rows.some(r=>typeof r?.title!=="string"||!r.title.trim()||!(parse(r.start)<parse(r.endExclusive)&&parse(r.start)<to&&parse(r.endExclusive)>from)))return "일정 일부 누락";
+    // The projection omits raw IDs. Equal titles and times alone do not prove duplication.
+    const ids=new Set();
+    for(const row of rows){
+      if(Object.hasOwn(row,"id")){
+        if(typeof row.id!=="string"||!row.id.trim()||ids.has(row.id))return "일정 일부 식별 오류";
+        ids.add(row.id);
+      }
+      if((row.start.length===10)!==(row.endExclusive.length===10)||
+         (row.start.length!==10&&![row.start,row.endExclusive].every(x=>x.endsWith("+09:00"))))return "일정 일부 시간 오류";
+    }
+    const span=(Number(m.to.slice(0,4))-Number(m.from.slice(0,4)))*12+Number(m.to.slice(5,7))-Number(m.from.slice(5,7));
+    if(span>48||Object.keys(m.months??{}).length!==span)return "월별 조회 범위 불일치";
+    const first=(Number(m.from.slice(0,4))-Number(day.slice(0,4)))*12+Number(m.from.slice(5,7))-Number(day.slice(5,7));
+    for(let i=first;i<first+span;i++){
+      const key=local(bound(i)).slice(0,7),entry=m.months?.[key];
+      if(entry?.checkedAt!==m.checkedAt||entry.empty!==!rows.some(r=>parse(r.start)<bound(i+1)&&parse(r.endExclusive)>bound(i)))return "월별 확인 정보 불일치";
+    }
+    return "";
+  }
 
   const badge=byId("sync-status");
   const infoBox=byId("sync-info");
   badge.onclick=()=>{infoBox.hidden=!infoBox.hidden;badge.setAttribute("aria-expanded",String(!infoBox.hidden))};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!infoBox.hidden){badge.click();badge.focus({preventScroll:true})}});
   function tick(){
     if(paintDay!==undefined&&Date.now()>=paintDay+DAY){paint();return}
     const now=Date.now(),src=cache?.sources?.events,at=parse(src?.checkedAt),transfer=parse(cache?.checkedAt);
-    const valid=Number.isFinite(at)&&at<=now&&src.checkedAt.length>10;
-    if(valid&&["observed","partial"].includes(src.state)&&!calendarInvalid)lastSuccess=at;
-    const why=!navigator.onLine||cache?.offline?"오프라인":!connected?"연결 확인 필요":
-      !valid||calendarInvalid?"일정 미확인":src.state!=="observed"?"일정 조회 실패":
-      !Number.isFinite(transfer)||transfer>now||now-transfer>480000||!noteCurrent(at,now)?"일정 갱신 지연":"일정 조회 정상";
-    const ok=why==="일정 조회 정상";
-    badge.dataset.state=ok?"online":"error";
-    badge.querySelector("b").textContent=ok?clock(now):Number.isFinite(lastSuccess)?clock(lastSuccess):"—";
-    const message=why+" · 마지막 일정 조회 "+(Number.isFinite(lastSuccess)?dateTag(lastSuccess)+" "+clock(lastSuccess):"미확인");
-    badge.setAttribute("aria-label",message);badge.title=message;infoBox.textContent=message;
+    const m=cache?.month,valid=Number.isFinite(at)&&at<=now&&src.checkedAt.length>10;
+    const sent=Number.isFinite(transfer)&&transfer<=now&&cache?.checkedAt?.length>10;
+    const issues=[],graceLabel="새벽 회차 확인 중 · 05:30까지 유예";
+    if(!navigator.onLine||cache?.offline)issues.push("오프라인");
+    else if(!connected)issues.push("연결 확인 필요");
+    else{
+      if(!sent)issues.push("송신 시각 미확인");
+      else{
+        if(transfer<lastTransfer)issues.push("이전 송신분 재수신");
+        else lastTransfer=transfer;
+        if(now-transfer>480000)issues.push("송신 지연");
+        if(valid&&transfer<at)issues.push("원본 확인과 송신 시각 불일치");
+      }
+      if(src?.state==="failed")issues.push("일정 조회 실패");
+      else if(!valid||calendarInvalid)issues.push(rangeIssue||"일정 자료 불일치");
+      else{
+        if((m.retained!=null&&m.retained!==false)||src.state!=="observed")issues.push("일정 일부 미확인");
+        if(at<lastSuccess)issues.push("이전 일정 재수신");
+        const state=observationState(at,now);
+        if(state==="grace")issues.push(graceLabel);
+        else if(state==="unlinked")issues.push("조기 조회 회차 미확인");
+        else if(state!=="current")issues.push("새벽 일정 갱신 지연");
+      }
+    }
+    const ok=!issues.length,why=ok?"일정 조회 정상":issues.join(" · ");
+    const pending=issues.length===1&&issues[0]===graceLabel;
+    if(ok){
+      lastSuccess=at;
+      lastRange=m.from+" ~ "+local(parse(m.to)-1).slice(0,10);
+    }
+    badge.dataset.state=ok?"online":pending?"pending":"error";
+    badge.querySelector("b").textContent=ok||pending?clock(now):Number.isFinite(lastSuccess)?clock(lastSuccess):"—";
+    const fmt=x=>Number.isFinite(x)?local(x).slice(0,19).replace("T"," "):"미확인";
+    const early=valid&&!calendarInvalid&&["unlinked","grace"].includes(observationState(at,now));
+    const message=[why,"Google 마지막 정상 확인  "+fmt(lastSuccess),"정상 조회 범위  "+lastRange,
+      early&&src.state==="observed"&&!m?.retained?"회차 미확인 관측  "+fmt(at):"","최근 요약 송신  "+fmt(lastTransfer),
+      ok?"":early?"원천 확인 시각과 예약 결과를 따로 표시합니다.":!connected||!navigator.onLine||cache?.offline?"연결 상태를 확인하세요.":"다음 갱신 때 다시 확인하세요."].filter(Boolean).join("\n");
+    if(infoBox.textContent!==message){
+      badge.setAttribute("aria-label",message);badge.title=message;infoBox.textContent=message;
+    }
   }
   function visibility(){
     clearInterval(timer);timer=0;
@@ -4189,7 +4300,8 @@ function setupAgenda(){
         !Number.isFinite(p.atSource)||p.atSource>now||data.sources[key].checkedAt.length<=10||
         items.length!==n||new Set(items.map(x=>x?.id)).size!==n||(key==="jobs"&&n!==9))missingSources.push(title);
     }
-    calendarInvalid=data?.month?.source!=="google-primary"||data.month.checkedAt!==data.sources?.events?.checkedAt||data.month.count!==(data.month.items??[]).length||!Number.isSafeInteger(data?.counts?.events)||(data?.events??[]).length!==data?.counts?.events;
+    rangeIssue=checkRange(data?.month);
+    calendarInvalid=!!rangeIssue||data?.month?.source!=="google-primary"||data.month.checkedAt!==data.sources?.events?.checkedAt||data.month.count!==(data.month.items??[]).length||data?.counts?.events!==0||!Array.isArray(data?.events??[])||(data?.events??[]).length!==0;
     badSource=missingSources.length===3?"자료":missingSources.join("·");
     paintDay=today;tick();
     reports(data,today,now);
@@ -4199,7 +4311,7 @@ function setupAgenda(){
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint()});
   window.setInterval(()=>{if(cache&&!document.hidden)paint()},60000);
   paint();
-  const update=(value,message)=>{cache=value;if(!value){lastSuccess=NaN;infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
+  const update=(value,message)=>{cache=value;if(!value){lastSuccess=lastTransfer=NaN;lastRange="미확인";infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
   update.connection=value=>{connected=value===true;if(!connected)cache=null;paint()};
   window.refreshMilestones=paint;
   return update;
