@@ -2779,7 +2779,7 @@ SOFTWARE.
           if(c.product)summary.append(make("span","policy-product",c.product));
           if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(lifelong?" · 주계약 종신":"")+(c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
           if(reported)summary.append(make("small","",reported+" 완납 확인 · 최종 수납월 미확인"));
-          else if(c.once&&info?.onceAt)summary.append(make("small","",info.onceAt+" 기간 일시납 · 자동갱신 미확인"));
+          else if(c.once&&info?.onceAt)summary.append(make("small","",info.onceAt+" 기간 일시납 · "+(info.autoRenew===false?"직접 재가입":"자동갱신 미확인")));
           else if(c.monthly){
             if(p?.through)summary.append(make("small","cycle-paid",p.through+"까지 납입 · 실제 누계 "+money(amount)));
             const trackHost=make("div","compact-track");
@@ -3928,11 +3928,12 @@ function observationState(at,now){
         area.append(block);
       }
       const done=insurance.length===1&&insurance[0].detailVersion===2&&insurance[0].state==="resolved";
+      const deferred=insurance.length===1&&insurance[0].detailVersion===2&&insurance[0].state==="no_decision"&&Number.isSafeInteger(insurance[0].pendingCount)&&insurance[0].pendingCount>0&&!insurance[0].items;
       if(valid&&numbers.size===0)valid=false;
       if(valid)area.prepend(el("p","참모장에게 “보험 "+Math.min(...numbers)+"번은 …”처럼 번호로 말씀해 주세요. 아는 항목만 답하셔도 됩니다."));
-      else area.replaceChildren(el("p",done?"남은 보험 질문이 없습니다.":"보험 질문을 확인할 수 없습니다. 자료를 다시 확인할 때까지 답변을 보류해 주세요."));
+      else area.replaceChildren(el("p",deferred?"지금 결정할 보험 질문은 없습니다.":done?"남은 보험 질문이 없습니다.":"보험 질문을 확인할 수 없습니다. 자료를 다시 확인할 때까지 답변을 보류해 주세요."));
       area.prepend(el("h3","보험 질문"+(valid?" "+numbers.size+"건":"")));
-      insuranceReady=valid||done;
+      insuranceReady=valid||done||deferred;
       if(valid){
         for(const [subject,topics] of links){
           const opt=el("optgroup");opt.label=subject;
