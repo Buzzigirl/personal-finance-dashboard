@@ -2300,9 +2300,9 @@ SOFTWARE.
     var recentOpen=false;
     function latestReference(){
       var latest=[];
-      function consider(at,card,amount,content){
+      function consider(at,card,amount,content,stampLabel){
         if(!Number.isFinite(at)||at<=0||at>8640000000000000) return;
-        latest.push({at,card,amount,content});
+        latest.push({at,card,amount,content,stampLabel});
       }
       for(var [key,tx] of Object.entries(reconcileTransactions(records.transactions||{}).visible)){
         if(tx.ledgerKind)continue;var card=tx.cardId==="hyundai_mm"?"현대 MM · 미지정":RECENT_CARD_NAMES[tx.cardId];
@@ -2312,7 +2312,7 @@ SOFTWARE.
         var content=expenseMemo(tx.detail);
         if(!content&&tx.cardId==="naver") content=naverExpenseLabel(tx,key);
         var at=[tx.occurredAt,tx.receivedAt,tx.createdAt].find(value=>Number.isFinite(value)&&value>0&&value<=8640000000000000);
-        consider(at,card,billedAmount(tx),content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요");
+        consider(at,card,billedAmount(tx),content||(needsDetailReview(key,tx)?"내용 확인 필요":expenseMemo(tx.merchant))||"내용 확인 필요",at===tx.occurredAt?"거래":at===tx.receivedAt?"수신":"기록");
       }
       return latest.sort((a,b)=>b.at-a.at);
     }
@@ -2438,7 +2438,7 @@ SOFTWARE.
       for(const e of recentOpen?event:event.slice(0,1)){
         const row=make("details","recent-row"),head=make("summary");
         head.append(make("time","",SEOUL_DATE.format(new Date(e.at)).slice(5).replace("-",".")),make("strong","",e.content),make("b","",signedWon(e.amount)));
-        row.append(head,make("small","",e.content+" · "+e.card+" · "+syncStamp(e.at)+" 수신"));
+        row.append(head,make("small","",e.content+" · "+e.card+" · "+syncStamp(e.at)+" "+e.stampLabel));
         line.append(row)
       }
     }
