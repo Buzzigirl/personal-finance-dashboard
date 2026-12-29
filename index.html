@@ -2732,7 +2732,8 @@ SOFTWARE.
             d.append(make("p","","납입 진행 "+progress.paid+" / "+progress.total+"회 · 카드 기록 기준"));
           }
           const details=[c.start&&"가입 "+c.start,c.end&&"만기 "+c.end,c.term,c.renew&&(role===1&&i===0?"일부 특약 기간 종료 ":"갱신 기준 ")+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
-          const missing=[!c.start&&"가입일",!c.end&&"만기",!c.coverage&&"보장"].filter(Boolean);
+          const lifelong=!c.end&&typeof info?.condition==="string"&&/^주계약 종신(?: ·|[.]|$)/.test(info.condition);
+          const missing=[!c.start&&"가입일",!c.end&&!lifelong&&"만기",!c.coverage&&"보장"].filter(Boolean);
           if(details.length)d.append(make("p","",details.join(" · ")));
           if(missing.length)d.append(make("p","policy-missing","미확인 · "+missing.join(", ")));
           const fold=make("details","policy-fold"),summary=make("summary");
@@ -2740,7 +2741,7 @@ SOFTWARE.
           const sub=make("span","policy-rate",head.children[1].textContent);
           summary.append(main,sub);
           if(c.product)summary.append(make("span","policy-product",c.product));
-          if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
+          if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(lifelong?" · 주계약 종신":"")+(c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
           if(reported)summary.append(make("small","",reported+" 완납 확인 · 최종 수납월 미확인"));
           else if(c.once&&info?.onceAt)summary.append(make("small","",info.onceAt+" 기간 일시납 · 자동갱신 미확인"));
           else if(c.monthly){
@@ -2749,7 +2750,7 @@ SOFTWARE.
             track(trackHost,"월납",round,c.plannedTotal,c.payStart|| (c.payEnd?c.start:null),c.payEnd);
             const dates=make("small","policy-dates");
             dates.append(make("span","",start?(c.payStart?"납입 ":"가입 ")+start.slice(0,7).replace("-","."):"시작 미확인"),
-                         make("span","",c.payEnd?"종료 "+c.payEnd.slice(0,7).replace("-","."):"종료 미확인"));
+                         make("span","",c.payEnd?"납입 종료 "+c.payEnd.slice(0,7).replace("-","."):"납입 종료 미확인"));
             summary.append(dates);
             const meter=trackHost.querySelector(".term-track");
             if(meter&&round==null&&info?.past&&c.plannedTotal>0){
@@ -2757,7 +2758,7 @@ SOFTWARE.
             }
             if(meter?.childElementCount)summary.append(meter);
             if(info?.past)summary.append(make("small","policy-history",info.past.month+" 구판 예정 "+info.past.elapsed+"/"+c.plannedTotal+"회 · 실납 미확인"));
-            if(info?.cardBasis)summary.append(make("small","policy-history",info.cardBasis.month+" 카드 기준 "+info.cardBasis.count+"회 · 보험사 회차 미확인"));
+            if(info?.cardBasis)summary.append(make("small","policy-history",info.cardBasis.month+" 구판 계산 "+info.cardBasis.count+"회 · 기준표 1건 포함 · 보험사 회차 미확인"));
             summary.append(make("small","term-caption",(round!=null?((p?.round!=null?p.date:h?.date)||"과거")+" 확인 "+round+"회":"실납 회차 미확인")+(c.plannedTotal?" / 계획 "+c.plannedTotal+"회":"")+(meter?.querySelector("em")?" · 주황선 현재 월":"")));
             if(!c.payStart&&start)d.append(make("p","policy-missing","가입월 기준 · 실제 첫 납입월 미확인"));
           }
