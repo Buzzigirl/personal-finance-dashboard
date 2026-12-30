@@ -4477,6 +4477,7 @@ function observationState(at,now){
     // Only authenticated, versioned evidence for the exact scheduled occurrence.
     const archive=data.weekResults,proofs=archive?.version===1&&archive.monday===monday&&Array.isArray(archive.entries)?archive.entries:[];
     for(const x of list){
+      if(x.job.id==="morning"&&(x.r.status==="quiet"||x.r.result==="quiet"))continue;
       if(!fullPlan||!expected.has(x.key)||jobs.filter(j=>j.id===x.job.id).length!==1||x.t>now||list.filter(y=>y.key===x.key).length!==1)continue;
       const hits=proofs.filter(p=>p?.id===x.job.id&&p.at===x.t);
       if(hits.length!==1)continue;
@@ -4509,7 +4510,17 @@ function observationState(at,now){
     const desc=(parent,{job,r,t,key,proven})=>{
       const fold=el("details");fold.id="run-"+key;fold.open=old.has(fold.id);
       const blocked=r.failureReason==="usage_limit"&&r.execution==="requested"&&!r.startedAt;
-      const result=proven?"결과 확인":!observed(job)||t>now&&!success({job,r,t,proven})?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
+      const morningQuiet=job.id==="morning"&&(r.status==="quiet"||r.result==="quiet");
+      const quietSeen=parse(job.weekUnavailable?job.weekAsOf:job.weekObservedAt);
+      const quiet=morningQuiet&&fullPlan&&expected.has(key)&&archive?.version===1&&archive.monday===monday&&
+        jobs.filter(j=>j.id===job.id).length===1&&Array.isArray(job.week)&&job.week.length===job.weekCount&&
+        job.week.filter(w=>Math.floor((parse(w?.scheduledAt)+32400000)/DAY)===Math.floor((t+32400000)/DAY)).length===1&&
+        (observed(job)||job.weekUnavailable&&job.status==="unavailable"&&data.sources.jobs?.state==="partial")&&
+        quietSeen<=parse(data.sources.jobs?.checkedAt)&&quietSeen<=parse(data.checkedAt)&&quietSeen<=now&&
+        t<=quietSeen&&r.status==="quiet"&&r.execution==="completed"&&r.result==="quiet"&&r.resultCount===1&&
+        parse(r.startedAt)>=t-900000&&parse(r.finishedAt)>=parse(r.startedAt)&&parse(r.finishedAt)<=quietSeen&&
+        parse(r.finishedAt)<t+DAY-900000&&!r.failureReason&&r.delivery!=="failed";
+      const result=morningQuiet?(quiet?"정상 무보고":"결과 미확인"):proven?"결과 확인":!observed(job)||t>now&&!success({job,r,t,proven})?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
       const completed=success({job,r,t,proven});
       const src=data.sources?.jobs||{},seenAt=parse(src.checkedAt),prior=parse(job.weekAsOf),nominal=parse(job.nextAt),assigned=parse(job.assignedAt);
@@ -4532,7 +4543,7 @@ function observationState(at,now){
       const hint=job.status==="paused"?"중지":retained&&r.status==="cancelled"?"직전 취소":retained&&r.status==="failed"?"직전 실패":
         planned?(direct?"배정 예정":"반복 계획"):observed(job)&&r.status==="scheduled"?
         (r.execution==="running"?"진행 중":r.execution==="failed"?"실행 실패":t<=now||r.startedAt||r.execution==="requested"?"실행 확인 중":"수집 확인 대기"):"";
-      const status=proven?"● 실시 완료":hint?hint:!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
+      const status=morningQuiet?(quiet?"정상 무보고":"미확인"):proven?"● 실시 완료":hint?hint:!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
       const header=el("summary");const tone=proven?"success":planned?"normal":!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
         status==="진행 중"?"normal":
         completed?"success":"attention";
