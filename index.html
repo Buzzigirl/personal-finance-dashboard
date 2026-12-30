@@ -934,6 +934,36 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 #today-plan .daily-row:has([tabindex]){grid-template-columns:48px minmax(0,1fr) 20px}
 #today-plan :is(.daily-point,.daily-row):has([tabindex]):after{content:"↔";font-size:16px;font-weight:700;color:#355e99;text-align:center}
 #today-plan .daily-copy:focus-visible{outline:2px solid #3974cf;outline-offset:-2px}
+#today-plan{padding:10px 12px 9px}
+#today-plan .day-nav{margin:0 0 4px}
+#today-plan .day-nav [data-walk="0"]{font-size:clamp(15px,4vw,18px)}
+#today-plan .daily-row,#today-plan .daily-point{font-size:13px;line-height:1.32;min-height:24px;gap:7px}
+#today-plan .daily-copy{padding:2px 0}
+#today-plan .daily-heading{font-size:12px;margin:8px 0 3px}
+#today-plan .daily-row time{font-size:12px}
+#today-plan .routine .daily-copy{color:#111}
+#today-plan .lunch:not(.cancelled) .daily-copy{color:#006449;font-weight:700}
+#today-plan .extra:not(.cancelled) .daily-copy{color:#134db2;font-weight:650}
+#today-plan .finished .daily-copy{color:#45566b}
+#insurance-info .family-summary{grid-template-columns:repeat(4,minmax(0,1fr));padding:2px;gap:2px}
+#insurance-info .family-summary button{min-width:0;padding:7px 0}
+#insurance-info .family-summary button small{font-size:clamp(10px,2.95vw,13px);letter-spacing:-.04em;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:780px){.planner{grid-template-rows:auto;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}.planner .month-list{grid-area:1/2}}
+.saving-card,.funding-box{padding:14px;margin:12px 0;border:1px solid #dbe5f2;border-radius:16px;background:white;min-width:0}
+.saving-card h3,.funding-box h3{margin:0 0 10px;font-size:1rem}
+.saving-card .point,.funding-box .point{margin:4px 0}
+.funding-box .total{display:block;font-size:1.35rem;color:#123f91;font-variant-numeric:tabular-nums}
+.funding-box .segments{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:12px 0}
+.funding-box .segments i{background:#2155b0}
+.funding-box .segments i:nth-child(2){background:#45957a}
+.funding-box .segments i:nth-child(3){background:#f4b453}
+.funding-box .segments i:nth-child(4){background:#906aca}
+.funding-box small{display:block;line-height:1.5;color:#4a596b}
+#loans #apartment-section .point{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:baseline}
+#loans #apartment-section .point strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+#loans #apartment-section .point small{grid-column:1/-1;overflow-wrap:anywhere}
+.weights .weight{grid-template-columns:8px minmax(0,1fr) auto 56px;gap:3px;padding-inline:6px}
+.weights .weight strong{white-space:nowrap}
 </style></head>
 <body>
 <!-- korea_bank_icons 1.0.0 · bank marks 088, 092
@@ -1482,15 +1512,31 @@ SOFTWARE.
     function livingLedger(cycle){
       var ledger=LIVING_EXPENSE.cycles[cycle];
       var opening=Math.max(0,Number(ledger?.openingUsed)||0);
+      const rule=brief?.livingPlan;
+      const start=shiftMonth(cycle.slice(0,7),-1)+"-10",end=cycle.slice(0,7)+"-09";
+      const budget=Number.isSafeInteger(rule?.monthly)?rule.monthly:LIVING_EXPENSE.budget;
+      const basis=rule?.cycle===cycle&&Number.isSafeInteger(rule.start)?rule.start:budget;
+      const seen=new Set(),flows={deposit:null,transfer:null,refund:null};
       var entries=(ledger?.entries||[]).map(function(item,index){
+        if(!item||item.confirmed===false||item.pending||item.status&&item.status!=="confirmed"||item.deleted||item.dashboardDeleted)return null;
+        if(item.id&&seen.has(item.id))return null;
+        if(item.id)seen.add(item.id);
+        if(item.kind&&item.kind!=="expense"){
+          if(Object.hasOwn(flows,item.kind)&&Number.isSafeInteger(item.amount))flows[item.kind]=(flows[item.kind]??0)+item.amount;
+          return null;
+        }
         var row=editableLedgerRow("living-"+cycle+"-"+index,"living",{
           cardId:"living",billingCycle:cycle,date:item.date,merchant:item.memo,amount:item.amount
         });
         return Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
-      }).filter(item=>!livingHidden(item)&&!item.dashboardDeleted&&billedAmount(item)>0);
+      }).filter(item=>item&&!livingHidden(item)&&!item.dashboardDeleted&&billedAmount(item)>0);
       var itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
-      var used=opening+itemized, balanceOffset=Number(ledger?.balanceOffset)||0;
-      return {recorded:!!ledger,opening,entries,itemized,used:ledger?used:null,balance:ledger?LIVING_EXPENSE.budget-used+balanceOffset:null};
+      
+      for(const k of Object.keys(flows))if(Number.isSafeInteger(ledger?.[k]))flows[k]=ledger[k];
+      var used=opening+itemized;
+      const recorded=opening>0||entries.length>0||ledger?.complete===true;
+      const remaining=recorded?basis-used+(Number(ledger.balanceOffset)||0):null;
+      return {recorded,opening,entries,itemized,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
     }
     function foreignPending(item){
       return !!(item.fxPending||item.fxCurrency&&!(item.fxConfirmed===true&&Number.isSafeInteger(item.amount)&&item.amount>0));
@@ -1901,7 +1947,8 @@ SOFTWARE.
     }
     function projectedPrincipal(f,day){
       const index=d=>Number(d.slice(0,4))*12+Number(d.slice(5,7));
-      const n=Math.max(0,index(day)-index(f.firstForecast)+(day.slice(8)>=f.firstForecast.slice(8)?1:0));
+      const after=index(f.asOf)+(Number(f.asOf.slice(8))>=f.debitDay?1:0);
+      const n=Math.max(0,index(day)-Math.max(after,index(f.firstForecast))+(Number(day.slice(8))>=f.debitDay?1:0));
       return f.principal+n*f.monthly;
     }
     function point(host,key,value,note){
@@ -1954,6 +2001,28 @@ SOFTWARE.
       apartment.replaceChildren();
       const a=brief?.apartment;
       if(a?.version===1&&Array.isArray(a.rows)){
+        const p=a.funding;
+        if(p&&[p.sale,p.balcony,p.options,p.goods,p.paid,p.interim,p.total,p.mortgage,p.interest,p.balance,p.cash].every(v=>Number.isSafeInteger(v)&&v>=0)&&
+           p.sale+p.balcony+p.options+p.goods===p.total&&p.total-p.paid===p.balance&&p.paid>=p.interim&&p.balance+p.interim-p.mortgage===p.cash){
+          const part=(title,total,components)=>{
+            const box=make("section","funding-box"),bar=make("div","segments");
+            box.append(make("h3","",title),make("strong","total",money(total)),bar);
+            bar.setAttribute("aria-hidden","true");
+            for(const [k,v] of components){
+              const segment=make("i");segment.style.width=100*v/total+"%";bar.append(segment);
+              point(box,k,money(v));
+            }
+            apartment.append(box);return box;
+          };
+          const price=part("집값 구성",p.total,[["분양가",p.sale],["발코니",p.balcony],["기타 유상옵션",p.options],["가전 · 완납",p.goods]]);
+          point(price,"기납부",money(p.paid),"자기자금 추정 "+money(p.paid-p.interim)+" + 중도금 대출 "+money(p.interim)+" · 옵션 관리값 포함");
+          point(price,"입주 잔금",money(p.balance),"정산 총액 − 기납부");
+          const cash=part("입주자금",p.balance+p.interim,[["주담대 예정",p.mortgage],["추가 현금 추정",p.cash]]);
+          cash.append(make("small","", "잔금 "+money(p.balance)+" + 중도금 대환 "+money(p.interim)+" · "+p.date+" 대출 실행 예정"));
+          point(cash,"후불이자 포함 현금","약 "+money(p.cash+p.interest),"추가 현금 + 후불이자 추정 "+money(p.interest)+" · 세금·등기 별도");
+          cash.lastChild.classList.add("valuation");
+        }else if(p)apartment.append(make("p","policy-missing","자금 구성 확인 필요"));
+
         apartment.append(make("h3","detail-title","아파트 · "+a.asOf+" 기준"));
         for(const [i,r] of a.rows.entries()){
           const fold=make("details"),head=make("summary");fold.dataset.row=String(i);fold.open=opened.has(String(i));
@@ -1985,29 +2054,33 @@ SOFTWARE.
       fundBox.id="savings-section";equity.id="equity-section";
       saving.replaceChildren(fundBox,equity);
       fundBox.append(make("h2","","저축"),make("small","","원금·잔액 기준"));fundBox.firstChild.prepend(glyph("assets"));
-      for(const f of funds){
-        if(f.payroll===true){
-          if(![f.balance,f.principal,f.bonus,f.monthly].every(Number.isSafeInteger)||f.balance!==f.principal+f.bonus||!f.firstForecast){
-            point(fundBox,f.title,"확인 필요");continue;
+      const ordered=[...funds].sort((a,b)=>Number(!!a.payroll)-Number(!!b.payroll)||Number(!!b.end)-Number(!!a.end));
+      for(const f of ordered){
+        const card=make("article","saving-card");fundBox.append(card);
+        card.append(make("h3","",f.title));
+        const principal=f.principal??f.balance;
+        point(card,f.principal!=null?"확인 원금":"확인 잔액",Number.isSafeInteger(principal)?money(principal):"미확인",f.asOf?f.asOf+" 기준":"기준일 미확인");
+        point(card,f.payroll?"월 급여 공제":"월 납입액",Number.isSafeInteger(f.monthly)?money(f.monthly):"미확인",
+          (f.debitDay?"매월 "+f.debitDay+"일":"약정일 미확인")+" · 최근 납입일 "+(f.lastPaid||"미확인"));
+        if(f.payroll){
+          if(![f.balance,f.principal,f.bonus,f.monthly].every(Number.isSafeInteger)||f.balance!==f.principal+f.bonus||!f.firstForecast||!f.asOf){
+            point(card,"부가금·예상 원금","확인 필요");continue;
           }
           const today=SEOUL_DATE.format(new Date()),estimate=projectedPrincipal(f,today);
-          point(fundBox,f.title+" · 확인 원금",money(f.principal),f.asOf+" 기준 · 부가금 "+money(f.bonus)+" · 합계 약 "+Math.floor(f.balance/10000).toLocaleString("ko-KR")+"만원 (만원 미만 버림)");
-          point(fundBox,"급여 지급 전 공제",money(f.monthly),"매월 "+f.debitDay+"일 · 급여와 생활비에서 추가 차감하지 않음");
-          if(today>=f.firstForecast)point(fundBox,"예상 원금",money(estimate),today+" 기준 · 실제 납입 미확인 · 부가금 제외");
-          continue;
+          point(card,"기준일 부가금",money(f.bonus),"원금과 합계 약 "+Math.floor(f.balance/10000).toLocaleString("ko-KR")+"만원 · 만원 미만 버림");
+          if(today>=f.firstForecast)point(card,"관리상 추정 원금",money(estimate),today+" 기준 · 실납 확인 전 · 부가금 제외");
+          else card.append(make("small","",f.firstForecast+"부터 관리상 예상 원금에 반영"));
         }
-        point(fundBox,f.title+" · "+(f.principal?"원금":"확인 잔액"),money(f.principal??f.balance),
-          [f.asOf?f.asOf+" 기준":null,f.round?f.round+"회차":null,"월 "+money(f.monthly),f.start?f.start+" 가입":null,f.rate?"연 "+f.rate+"%":null,f.end?f.end+" 만기":null].filter(Boolean).join(" · "));
-        track(fundBox,"납입",f.round,f.periodMonths,f.start,f.end);
-        if(f.debitDay)fundBox.append(make("small","","첫 납입 후 매월 "+f.debitDay+"일 예정"));
+        card.append(make("small","",[(f.rate?"연 "+f.rate+"%":""),f.end?f.end+" 만기":f.hasMaturity===false?"만기 없음":"만기 미확인"].filter(Boolean).join(" · ")));
+        track(card,"납입",f.round,f.periodMonths,f.start,f.end);
       }
-      if(!funds.some(f=>f.title==="군인공제회"))point(fundBox,"군인공제회","미확인");
       equity.append(make("h2","","주식"),make("small","","해외 주식·ETF · 수량 기준 "+asOf+" (별도 표시 제외)"));
       equity.firstChild.prepend(glyph("chart"));
       const fmt=at=>new Date(at+32400000).toISOString().slice(0,19).replace("T"," ");
       const current=Date.now(),fx=q?.prices?.["KRW=X"];
       const valid=v=>v&&v.price>0&&Number.isSafeInteger(v.at)&&v.at<=current+60000;
       const info=v=>fmt(v.at)+" · "+v.source+" · "+(v.failed?"갱신 실패 · 이전 값":v.state)+(current-v.at>900000?" · 지연 또는 휴장":"");
+      point(equity,"환율 · 1 USD",valid(fx)?fx.price.toLocaleString("ko-KR",{maximumFractionDigits:4})+"원":"환율 미확인",valid(fx)?info(fx)+" · 한국 시각":"");
       const slices=[];let total=0,n=0;
       for(const s of stocks){
         const v=q?.prices?.[s.symbol];
@@ -2018,9 +2091,9 @@ SOFTWARE.
         point(equity,s.candidate?s.symbol+" · 보유 미확인":s.symbol+" · 약 "+s.qty+"주",known?"USD "+v.price:"미확인",
           s.candidate?"후보 시세 · 합산 제외"+(known?" · "+info(v):" · 조회 실패"):(s.asOf?s.asOf+" 수량 기준 · ":"")+(known?info(v)+(paired?" · 약 "+money(Math.round(s.qty*v.price*fx.price)):" · 평가 제외"):"시세 조회 대기"));
       }
-      point(equity,"USD 1",valid(fx)?fx.price+"원":"환율 미확인",valid(fx)?info(fx):"");
-      point(equity,"추정 평가액 · "+n+"/"+stocks.length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
-      equity.lastChild.classList.add("valuation");equity.insertBefore(equity.lastChild,equity.children[2]);
+
+      point(equity,"추정 평가액 · "+n+"/"+stocks.filter(s=>!s.candidate).length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
+      equity.lastChild.classList.add("valuation");equity.insertBefore(equity.lastChild,equity.children[3]);
       if(total>0&&Number.isFinite(total)){
         const chart=make("div","weights"),detail=make("strong","weight-detail");
         const ring=make("div","allocation"),stops=[],colors=["#1451c8","#008066","#a34d00","#7934b4","#c13257","#16708f","#695621"];
@@ -2042,7 +2115,7 @@ SOFTWARE.
         }
         detail.setAttribute("aria-live","polite");chart.children[1].click();
         ring.setAttribute("aria-hidden","true");ring.style.background="conic-gradient("+stops.join(",")+")";chart.prepend(ring);
-        equity.children[2].after(chart);
+        equity.children[3].after(chart);
       }
       showMode(financeMode);
     }
@@ -2053,7 +2126,7 @@ SOFTWARE.
       const age=Date.now()-value?.checkedAt;
       brief=value?.version===1&&Number.isSafeInteger(value.checkedAt)&&age>=-60000&&age<480000&&value.loan&&Array.isArray(value.stocks)&&Array.isArray(value.funds)&&[0,1].every(i=>Array.isArray(value.policies?.[i]))?value:null;
       if(brief)profileTimer=setTimeout(()=>{acceptBrief(null);window.refreshMilestones?.()},480000-age);
-      try{paintBrief();renderInsurance();renderSummary();renderList();renderBenefits();renderHomeFinance();window.refreshMilestones?.()}catch{if(brief)acceptBrief(null)}
+      try{paintBrief();renderInsurance();renderSummary();renderList();renderLivingAnalysis();renderBenefits();renderHomeFinance();window.refreshMilestones?.()}catch{if(brief)acceptBrief(null)}
     }
     if(typeof window!=="undefined"&&typeof document!=="undefined"){
     window.ownerBrief=acceptBrief;
@@ -2066,7 +2139,7 @@ SOFTWARE.
         const [amount,stamp]=accountLine(a);
         point(box,"생활비 통장 · 마지막 확인 잔액",amount,stamp);
         point(box,"입금 · 소비 집계 제외",a.pendingAt||a.concurrentAt?"확인 필요":money(a.deposit?.amount),"아래는 등록된 생활비 장부 기준 · 카드 연결 미확인");
-      }
+      }else box.append(make("p","detail-title","통장 잔액 미확인"));
     };
     function discardExpired(){
       if(ownerSession&&!financeAllowed()){lockFinance(!navigator.onLine);updateAgenda.connection(false);return}
@@ -2344,8 +2417,12 @@ SOFTWARE.
       }
       if(card.id==="living"){
         var ledger=livingLedger(cycle);
+        wrap.append(make("p","detail-title","부부 공동 · "+ledger.start+" ~ "+ledger.end));
+        point(wrap,"월 기준",won(ledger.budget),"회차 시작 기준 "+won(ledger.basis)+" · 입금·실잔액 제외");
+        for(const [k,label] of [["deposit","추가 입금"],["refund","환불"],["transfer","이체"]])
+          if(ledger.flows[k]!=null)point(wrap,label,signedWon(ledger.flows[k]));
         if(!ledger.recorded){
-          wrap.append(make("p","detail-title","이 결제월에 등록된 생활비가 없습니다."));
+          wrap.append(make("p","detail-title","지출 자료 대기"));
           return wrap;
         }
         var livingList=make("ul","transactions");
@@ -2429,7 +2506,7 @@ SOFTWARE.
         }
         amountLine.append(due);
         var note=card.note||card.point||"";
-        if(card.id==="living") note="월 기준 "+money(LIVING_EXPENSE.budget)+(livingLedger(activeCycle).recorded?" · 잔여 "+signedWon(livingLedger(activeCycle).balance):" · 내역 미등록");
+        if(card.id==="living"){const l=livingLedger(activeCycle);note="시작 기준 "+money(l.basis)+(l.recorded?" · 확인 지출":" · 자료 대기")}
         var spend=card.id==="naver"?naverBenefitSpend(month):card.id==="shinhan"?shinhanPerformance(activeCycle).total:0;
         if(card.id==="naver"&&card.performance?.target) note=Number(month.slice(5))+"월 실적 "+spend.toLocaleString("ko-KR")+" / "+won(card.performance.target);
         else if(card.id==="shinhan"){
@@ -2656,12 +2733,14 @@ SOFTWARE.
       link.addEventListener("click",function(){viewedCycle=null;renderBillingView(latestReference());});
       host.append(link);
     }
+    if(history.state?.dashboardTab===location.hash&&performance.getEntriesByType("navigation")[0]?.type==="reload")
+      history.replaceState(null,"",location.pathname+location.search);
     if("scrollRestoration" in history)history.scrollRestoration="manual";
     document.querySelector(".bottom-nav").addEventListener("click",event=>{
       const link=event.target.closest("a[data-nav]");
       if(!link||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
       event.preventDefault();
-      if(location.hash!==link.hash)history.pushState(null,"",link.hash);
+      if(location.hash!==link.hash)history.pushState({dashboardTab:link.hash},"",link.hash);
       showDashboardView(true);
     });
     function showDashboardView(fromNav=false){
@@ -2669,7 +2748,7 @@ SOFTWARE.
       var view=target?.closest("[data-view]")?.dataset.view||"home";
       const ticket=++navigationId,own=financeAllowed();
       if(own&&activeView&&view!==activeView)tabPosition.set(activeView,Math.max(0,scrollY));
-      const restore=own&&activeView!==view?tabPosition.get(view)||0:0;
+      const restore=fromNav===true&&own&&activeView!==view?tabPosition.get(view)||0:0;
       if(view!=="home")document.getElementById("day-popup")?.remove();
       activeView=view;
       document.querySelectorAll("[data-view]").forEach(panel=>{panel.hidden=panel.dataset.view!==view;});
@@ -2788,9 +2867,9 @@ SOFTWARE.
     }
     function renderLivingAnalysis(){
       if(!financeAllowed())return;
-      var host=document.getElementById("living-analysis"), budget=LIVING_EXPENSE.budget;
+      var host=document.getElementById("living-analysis"), budget=livingLedger(activeCycle).budget;
       var table=make("table","living-table"), head=make("thead"), names=make("tr"), body=make("tbody");
-      ["결제월","생활비 소비","예산 잔여"].forEach(function(name){
+      ["종료월","확인 지출","기준액 차감 후"].forEach(function(name){
         var cell=make("th","",name); cell.scope="col"; names.append(cell);
       });
       head.append(names); table.append(make("caption","","결제월별 생활비 · 월 "+won(budget)+" 예산"),head,body);
@@ -2800,7 +2879,7 @@ SOFTWARE.
         var label=make("th","",cycle.slice(0,4)+"년 "+Number(cycle.slice(5,7))+"월"); label.scope="row";
         var amount=make("td","",ledger.recorded?won(ledger.used):"미등록");
         if(ledger.recorded){
-          var percent=ledger.used/budget*100;
+          var percent=ledger.used/ledger.basis*100;
           amount.append(livingMeter(percent),make("small","","예산의 "+Math.round(percent)+"%"));
           var previous=livingLedger(shiftMonth(cycle.slice(0,7),-1)+"-10");
           if(previous.recorded){
@@ -2812,7 +2891,7 @@ SOFTWARE.
         body.append(row);
       });
       var selected=livingLedger(activeCycle);
-      host.replaceChildren(table,make("p","detail-title","저축·정산 등은 소비 집계에서 제외하고 장부 잔여액에만 반영합니다."),
+      host.replaceChildren(table,make("p","detail-title","매월 10일~다음 달 9일 · 기준액 차감 후 금액은 실잔액과 다릅니다. 입금·이체는 소비에서 제외합니다."),
         make("h3","detail-title",billingLabel(activeCycle)+" 결제분 · 항목별 사용액"));
       if(!selected.entries.length){
         host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 결제월에 등록된 생활비 내역이 없습니다."));
@@ -2905,7 +2984,8 @@ SOFTWARE.
         modes.push(["납입 방식 미확인",policies.length-modes.reduce((a,x)=>a+x[1],0)]);
         const sum=monthly.reduce((s,p)=>s+p.monthly,0);
         const top=make("button");top.type="button";top.setAttribute("aria-pressed",String(role===member));
-        top.append(make("strong","",title+" "+policies.length+"건"),make("small","",role===2?"미가입":role===3?"관리 대기":sum?"월 "+money(sum):"월납 확인분 없음"));
+        top.append(make("strong","",title+" "+policies.length+"건"),make("small","",role===2?"미가입":role===3?"관리 대기":sum?money(sum):"월납 미확인"));
+        if(sum)top.setAttribute("aria-label",title+" "+policies.length+"건 월 "+money(sum));
 
         top.onclick=()=>{if(financeAllowed()){member=role;renderInsurance();own.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}};
         overview.append(top);
@@ -2955,7 +3035,7 @@ SOFTWARE.
             if(info.years)d.append(make("p","",info.years+"년 "+(info.years===1&&!c.plannedTotal?"갱신 주기":"납입 기준")));
             if(info.onceAt)d.append(make("p","cycle-paid",info.onceAt+" 일시납 기록 · 해당 보험기간 1회"));
             if(info.periods?.length===3)d.append(make("p","","특약별 기록상 종료 · 가족배상 "+info.periods[0]+" · 일부 치료 "+info.periods[1]+" · 갱신형 특약 "+info.periods[2]));
-            d.append(make("p","",info.condition),make("p","policy-check","점검 · "+info.check));
+            d.append(make("p","",info.condition),make("p","policy-history","점검 · "+info.check));
             if(info.cardBasis&&h?.round!=null)d.append(make("p","policy-history",info.cardBasis.month+" 구판 "+info.cardBasis.count+"회 = 과거 "+h.round+"회 + "+info.cardBasis.start+" 기준표 1건 + "+info.cardBasis.month+" 승인 1건. 보험사 확인 회차와 구분합니다."));
           }
           if(!info&&match===driver&&month>=detailsRef.field15){
@@ -2995,7 +3075,7 @@ SOFTWARE.
             if(!c.payStart&&start)d.append(make("p","policy-missing","가입월 기준 · 실제 첫 납입월 미확인"));
           }
           if(c.monthly&&(match?.checked||p?.paid!=null&&p.date?.slice(0,7)===month))summary.append(make("small","","이번 회차 "+(match?.checked?match.status.text:money(p.paid))));
-          if(info&&c.once)summary.append(make("small","policy-check","점검 · "+info.check));
+          if(info&&c.once&&info.check)summary.append(make("small","policy-history","사전 점검 · "+info.check));
           fold.append(summary,...d.childNodes);d.append(fold);group.append(d);
         });
       }
@@ -3257,6 +3337,11 @@ SOFTWARE.
     window.addEventListener("hashchange",showDashboardView);
     lockFinance();
     showDashboardView();
+    window.addEventListener("pageshow",e=>{
+      if(e.persisted&&document.activeElement?.matches("input,textarea,[contenteditable]"))return;
+      if(e.persisted||!location.hash||document.getElementById(location.hash.slice(1))?.matches("[data-view]"))
+        window.scrollTo({top:0,behavior:"instant"});
+    });
     refreshAtSeoulMidnight();
     function connectLedger(dbModule,database){
         firebaseApi={database:database,onValue:dbModule.onValue,ref:dbModule.ref,push:dbModule.push,set:dbModule.set,update:dbModule.update,remove:dbModule.remove,runTransaction:dbModule.runTransaction};
@@ -4045,7 +4130,7 @@ function observationState(at,now){
     const actions=d?.actions??[],known=Array.isArray(actions)&&d?.version===1&&actions.length===d?.summary?.actionCount&&new Set(actions.map(x=>x?.id)).size===actions.length&&actions.every(x=>typeof x?.id==="string"&&/^(brief|calendar|note|mail)-20\d{6}-[0-9a-f]{16}$/.test(x.id)&&x.state==="open"&&dailyKinds.has(x.kind));
     const state=new Map([["confirmed","보고 확인"],["quiet","정상 무보고"],["prepared","작성됨"]]).get(d?.status?.report);
     section.append(el("h2","답변이 필요한 질문"));section.firstChild.prepend(glyph("question"));
-    const kinds={personal:"개인 업무",work:"군 업무",other:"구매 및 판매"};
+
     const summary=el("p",null,"question-total");section.append(summary);
     const shown=new Map(),byKind=new Map();
     let questionUncertain=false;
@@ -4088,10 +4173,11 @@ function observationState(at,now){
       }
       for(const [id,x] of entries)if(x&&openQuestion(x))ask("decision-"+id,x.question,"",x.category,x.id);
     }
-    let dailyCount=0,assetCount=0,memoCount=0;
+    let dailyCount=0,assetCount=0;
     const dailyReady=eligible&&known&&state&&["reviewed","partial"].includes(d.status.coverage);
     if(dailyReady)for(const a of actions){
       const detail={approval:"승인 여부를 알려주시면 진행 범위를 정할 수 있습니다.",decision:"어느 방법으로 진행할지 선택해 주세요.",information:"확인된 내용만 알려주세요. 다음 보고에 반영할 기준입니다."};
+      if(a.id.startsWith("note-"))continue;
       if(ask(a.id,a.question,"일일보고 · "+detail[a.kind],({calendar:"일정",note:"메모",mail:"메일"})[a.id.split("-")[0]]||"보고",a.number))dailyCount++;
     }
     const assetQuestions=brief?.checkedAt<=now&&now-brief.checkedAt<480000&&Array.isArray(brief.questions)?brief.questions:null;
@@ -4109,17 +4195,6 @@ function observationState(at,now){
       if(ask(assetKey,r.question,r.key?.startsWith("stock-")||r.key==="saving"?hint:"본인 확인 후에만 반영합니다.",r.key==="saving"?"저축":r.key?.startsWith("stock-")?"주식":"자산",r.number))assetCount++;
     }
 
-    const meta=data.sources?.notes;
-    const noteReady=fresh&&parse(meta?.checkedAt)>=today&&noteCurrent(parse(meta?.checkedAt),now)&&["observed","partial"].includes(meta?.state);
-    const notes=Array.isArray(data.notes)?data.notes:[];
-    const pending=notes.filter(r=>r?.clarify===true&&!["answered","resolved"].includes(r.status));
-    if(noteReady)for(const [position,r] of pending.entries()){
-      if(r.locked||r.approved===false||!r.caption||!r.named||!Object.hasOwn(kinds,r.origin)||typeof r.short!=="string")continue;
-      const group=kinds[r.origin],loc=/^[가-힣0-9 ]{2,24}$/.test(r.locator||"")?r.locator:"";
-      const prefix=loc&&r.short.includes(loc)?(r.short.includes(group)?"":group+" · "):((loc&&!loc.includes(group)?group+" · ":"")+(loc||group)+" · ");
-      const hint=loc?"":"메모에 남길 행동을 알려주세요.";
-      if(ask(JSON.stringify(["note",r.origin,r.id??position,r.number,r.caption]),r.caption?r.short:prefix+r.short,r.caption?"메모 · "+r.caption:hint,"메모 · "+group,r.number))memoCount++;
-    }
     let insuranceReady=!!assetQuestions&&!insurance.length;
     if(insurance.length){
       const area=el("section",null,"policy-answers"),numbers=new Set(),facts=new Set();
@@ -4193,22 +4268,21 @@ function observationState(at,now){
       if(focused&&area.contains(byId(focused)))byId(focused).focus({preventScroll:true});
     }
     const gaps=[];
-    const noteComplete=noteReady&&meta.state==="observed"&&notes.length===data.counts?.notes&&memoCount===pending.length&&
-      notes.every(r=>r?.named&&r.short&&Object.hasOwn(kinds,r.origin));
-    const anyChecked=verified||dailyReady||noteComplete||assetQuestions&&!invalidAsset&&insuranceReady;
-    const unknownActions=dailyReady&&actions.length>dailyCount;
+    const anyChecked=verified||dailyReady||assetQuestions&&!invalidAsset&&insuranceReady;
+    const actionTotal=dailyReady?actions.filter(a=>!a.id.startsWith("note-")).length:0;
+    const unknownActions=actionTotal>dailyCount;
     if(questionUncertain)gaps.push("질문 상태 확인 대기");
     if(!verified)gaps.push("종합 질문 미확인");
     if(!dailyReady)gaps.push(Number.isFinite(asOf)&&asOf<today?"오늘 일일보고 미수신":"일일보고 미확인");
     else{
       if(source==="partial"||d.status.coverage==="partial")gaps.push("일일보고 일부 미확인");
-      if(unknownActions)gaps.push("일일보고 "+(actions.length-dailyCount)+"건 내용 확인 대기");
+      if(unknownActions)gaps.push("일일보고 "+(actionTotal-dailyCount)+"건 내용 확인 대기");
     }
     if(!assetQuestions||invalidAsset||assetCount!==remaining.length)gaps.push("자산 질문 미확인");
     if(assetQuestions&&!insuranceReady)gaps.push("보험 질문 미확인");
-    if(!noteComplete)gaps.push(noteReady?"메모 일부 미확인":"메모 미확인");
+
     const count=[...byKind.values()].reduce((n,v)=>n+v,0);
-    summary.append(el("strong",count?"답변 대기 "+count+"건":!anyChecked||questionUncertain||unknownActions||pending.length>memoCount||remaining.length>assetCount?"질문 확인 중":gaps.length?"확인한 범위에서 답변이 필요한 질문이 없습니다.":"답변이 필요한 질문이 없습니다."));
+    summary.append(el("strong",count?"답변 대기 "+count+"건":!anyChecked||questionUncertain||unknownActions||remaining.length>assetCount?"질문 확인 중":gaps.length?"확인한 범위에서 답변이 필요한 질문이 없습니다.":"답변이 필요한 질문이 없습니다."));
     if(count)summary.append(el("div",[...byKind].map(([name,n])=>name+" "+n+"건").join(" · ")));
     if(gaps.length)summary.append(el("small",gaps.join(" · ")));
     if(waiting)return;
@@ -4216,7 +4290,7 @@ function observationState(at,now){
     if(reportDay<monday)reportDay=today;
     if(reportWeek!==monday){reportWeek=monday;reportDay=today}
     const week=el("section",null,"block report-week"),strip=el("div",null,"week-strip");
-    week.id="report-week";host.append(week);week.append(el("h2","이번 주 코덱스 예약 일정"),strip);week.firstChild.prepend(glyph("clock"));
+    week.id="report-week";host.append(week);week.append(el("h2","이번 주 Codex 예약 일정"),strip);week.firstChild.prepend(glyph("clock"));
     const plan=Array.isArray(data.jobPlan)?data.jobPlan:[];
     const slotKey=(id,t)=>id+"-"+t;
     const expected=new Map(plan.filter(p=>Object.hasOwn(jobNames,p?.id)&&Number.isSafeInteger(p.at)&&p.at>=monday&&p.at<monday+7*DAY).map(p=>[slotKey(p.id,p.at),p]));
@@ -4247,9 +4321,23 @@ function observationState(at,now){
         (src.state==="observed"||job.weekObservedAt===src.checkedAt)&&!job.weekUnavailable&&
         job.weekCount===job.week?.length&&jobs.filter(j=>j?.id===job.id).length===1
     }
-    function success({job,r,t}){
+    function success({job,r,t,proven}){
+      if(proven)return true;
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
       return (!plan.length||expected.has(slotKey(job.id,t)))&&observed(job)&&job.week.filter(x=>parse(x.scheduledAt)===t).length===1&&finish<=parse(data.sources.jobs.checkedAt)&&t<=now&&r.status==="completed"&&r.execution==="completed"&&r.result==="confirmed"&&r.resultCount===1&&Number.isFinite(start)&&finish>=start&&finish<=now&&!r.failureReason&&r.delivery!=="failed"&&!job.weekUnavailable
+    }
+    // Only authenticated, versioned evidence for the exact scheduled occurrence.
+    const archive=data.weekResults,proofs=archive?.version===1&&archive.monday===monday&&Array.isArray(archive.entries)?archive.entries:[];
+    for(const x of list){
+      if(!fullPlan||!expected.has(x.key)||x.t>now||list.filter(y=>y.key===x.key).length!==1)continue;
+      const hits=proofs.filter(p=>p?.id===x.job.id&&p.at===x.t);
+      if(hits.length!==1)continue;
+      const p=hits[0],r=x.r,src=parse(data.sources.jobs?.checkedAt);
+      if(!Number.isSafeInteger(p.seen)||p.seen>now||p.seen>parse(data.checkedAt)||p.seen<x.t||
+         !Number.isSafeInteger(p.start)||!Number.isSafeInteger(p.finish)||p.start<x.t-900000||p.finish<p.start||p.finish>p.seen)continue;
+      if(src>=p.seen&&(r.failureReason||r.delivery==="failed"||["failed","cancelled","quiet"].includes(r.status)||r.resultCount>1))continue;
+      x.proven=true;
+      if(!success(x))x.r={...r,startedAt:new Date(p.start).toISOString(),finishedAt:new Date(p.finish).toISOString(),result:"confirmed",execution:"completed",status:"completed",resultCount:1,delivery:p.delivered?"confirmed":"unknown"};
     }
     const names="월화수목금토일";
     for(let i=0;i<7;i++){
@@ -4266,14 +4354,14 @@ function observationState(at,now){
     }
     const checked=parse(data.sources?.jobs?.checkedAt);
     week.append(el("p",(Number.isFinite(checked)?stamp(checked)+" 확인 · ":"")+(uncertain?"일부 예약 미확인":"이번 주 "+list.length+"회"),"subtle"));
-    const desc=(parent,{job,r,t,key})=>{
+    const desc=(parent,{job,r,t,key,proven})=>{
       const fold=el("details");fold.id="run-"+key;fold.open=old.has(fold.id);
       const blocked=r.failureReason==="usage_limit"&&r.execution==="requested"&&!r.startedAt;
-      const result=!observed(job)||t>now?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
+      const result=proven?"결과 확인":!observed(job)||t>now?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
-      const completed=success({job,r,t});
-      const status=!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
-      const header=el("summary");const tone=!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
+      const completed=success({job,r,t,proven});
+      const status=proven?"● 실시 완료":!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
+      const header=el("summary");const tone=proven?"success":!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
         ["scheduled","running"].includes(r.status)&&status!=="실행 확인 중"?"normal":
         completed?"success":"attention";
       header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status,tone));fold.append(header);
@@ -4292,16 +4380,14 @@ function observationState(at,now){
     const rows=list.filter(x=>x.t>=reportDay&&x.t<reportDay+DAY).sort((a,b)=>rank(a)-rank(b)||a.t-b.t);
     week.append(el("h3",dateTag(reportDay)+" 예약","detail-title"));
     for(const x of rows)desc(week,x);
-    week.append(el("p","개인 요약·입력함 각각 약 5분 주기 · 요청 시 별도 갱신 · 예약 실적 제외","subtle"),
-      el("p",Number.isFinite(parse(data.checkedAt))?"요약 최근 집계 "+stamp(parse(data.checkedAt)):"최근 집계 미확인","subtle"));
     if(!rows.length)week.append(el("p",uncertain?"회차 확인 대기":"예정된 예약 없음"));
   }
-  let selectedDay=null,offset=0,baseMonth="",memoId="personal",paintDay;
-  function planner(home,events,notes,today,now,data){
+  let selectedDay=null,offset=0,baseMonth="",paintDay;
+  function planner(home,events,today,now,data){
     const ready=!!data&&connected&&navigator.onLine;
     const current=local(today).slice(0,7);
     byId("day-popup")?.remove();
-    if(!ready){memoId="personal";selectedDay=null}
+    if(!ready){selectedDay=null}
     const focusDay=selectedDay??today, liveDay=focusDay===today;
     const key=local(focusDay).slice(0,10), dayInfoKey=key.slice(0,7);
     if(current!==baseMonth||!ready){baseMonth=current;offset=0}
@@ -4343,9 +4429,9 @@ function observationState(at,now){
     const available=board?.version===1&&now-parse(data.checkedAt)<=480000&&!data.offline&&key>=board.from&&key<board.to&&Array.isArray(board.plans);
     const times=new Map(["0830","0930","1030","1130","1300","1330","1430","1530","1630","1730"].map(k=>[k,[]]));
     const points=[];
-    const add=(stamp,title,cancelled=false,live=false)=>{
+    const add=(stamp,title,cancelled=false,live=false,style="extra")=>{
       if(!times.has(stamp))times.set(stamp,[]);
-      times.get(stamp).push({title,cancelled,live});
+      times.get(stamp).push({title,cancelled,live,style});
     };
     for(const e of on(focusDay)){
       if(e.dayOnly||e.at<focusDay||e.title==="시간 미정"){
@@ -4364,7 +4450,8 @@ function observationState(at,now){
         }
         if(typeof r.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))continue;
         const title=r.slot===1&&r.title&&r.title!=="점심"?(r.title.startsWith("점심(")?r.title:"점심("+r.title+")"):(r.title||(r.slot===1?"점심":""));
-        add(r.time.replace(":",""),(r.approximate?"약 ":"")+title,r.kind==="cancelled");
+        add(r.time.replace(":",""),(r.approximate?"약 ":"")+title,r.kind==="cancelled",false,
+          r.kind==="completed"?"finished":r.slot===1&&r.time==="11:30"?"lunch":r.kind==="base"?"routine":"extra");
       }
       for(const r of board.specials||[])if(r.start<=key&&key<r.endExclusive)points.push(r.title);
     }
@@ -4377,7 +4464,8 @@ function observationState(at,now){
       if(!entries.length)entries.push({title:""});
       for(const e of entries){
         const line=el("div",null,"daily-row"+(e.cancelled?" cancelled":e.live?" live":""));
-        line.append(el("time",stamp),copy((e.cancelled?"취소 · ":"")+e.title));hero.append(line);
+        if(e.style)line.classList.add(e.style);
+        line.append(el("time",stamp),copy((e.cancelled?"취소 · ":e.style==="finished"?"완료 · ":"")+e.title));hero.append(line);
       }
     }
     if(points.length)hero.append(el("h3","특이사항","daily-heading"));
@@ -4391,7 +4479,7 @@ function observationState(at,now){
         node.removeAttribute("aria-label");
         node.removeAttribute("role");
         node.style.fontSize="";
-        if(node.scrollWidth>node.clientWidth)node.style.fontSize=Math.max(12,Math.floor(14*node.clientWidth/node.scrollWidth))+"px";
+        if(node.scrollWidth>node.clientWidth)node.style.fontSize=Math.max(12,Math.floor(13*node.clientWidth/node.scrollWidth))+"px";
         if(node.scrollWidth>node.clientWidth){
           node.tabIndex=0;node.setAttribute("role","group");
           node.setAttribute("aria-label","좌우로 스크롤하여 전체 내용 확인");
@@ -4457,22 +4545,7 @@ function observationState(at,now){
     }
     if(!bounds)cal.append(el("p","개인 일정 미조회","subtle"));
     else if(sourceIssue)cal.append(el("p","월간 일정 갱신 지연","subtle"));
-    const memo=el("section",null,"block memo-panel");memo.id="home-notes";
-    const bar=el("div",null,"month-head");bar.append(el("h2","메모"),el("small",Number.isFinite(notes.atSource)?"("+local(notes.atSource).slice(5,16).replace(/[-T]/g,".")+" 기준)":"점검 시각 미확인"));bar.firstChild.prepend(glyph("note"));memo.append(bar);
-    if(notes.issue||notes.invalid||notes.missing)memo.append(el("p",notes.issue||"메모 조회 확인 필요"));
-    const switches=el("div",null,"memo-tabs");memo.append(switches);
-    for(const [id,name] of [["personal","개인 업무"],["work","군 업무"],["other","구매 및 판매"]]){
-      const tab=el("button",name);tab.type="button";tab.setAttribute("aria-pressed",String(id===memoId));tab.dataset.group=id;
-      tab.onclick=()=>{memoId=id;paint();byId("home-notes")?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};
-      switches.append(tab);
-      if(id!==memoId)continue;
-      const group=el("div",null,"memo-lines");group.id="notes-"+id;
-      const items=notes.rows.filter(r=>r.category===id);
-      for(const e of items){const row=el("div",e.title,"task-line");if(Number.isFinite(e.at))row.append(el("small",dateTag(e.at)));group.append(row)}
-      if(!items.length)group.append(el("p",notes.issue||notes.invalid||notes.missing?"확인 대기":"미완료 항목 없음"));
-      memo.append(group)
-    }
-    home.append(cal,memo);
+    home.append(cal);
     const fit=()=>{
       for(const chip of grid.querySelectorAll(".date-item")){
         const label=el("span",chip._full);
@@ -4582,7 +4655,7 @@ function observationState(at,now){
     const home=byId("agenda-brief"),detail=byId("agenda-list");
     detail.replaceChildren();
     const parts={};
-    for(const [name,key] of [["events","start"],["notes","due"],["jobs","nextAt"]]){
+    for(const [name,key] of [["events","start"],["jobs","nextAt"]]){
       const meta=data?.sources?.[name],atSource=parse(meta?.checkedAt);
       const stale=data&&(meta?.state==="stale"||(name!=="jobs"?!noteCurrent(atSource,now):now-atSource>480000));
       const issue=stale?"갱신 지연":meta?.state==="failed"?"갱신 실패":meta?.state==="partial"?"일부 미확인":meta&&meta.state!=="observed"?"미확인":"";
@@ -4631,9 +4704,9 @@ function observationState(at,now){
       if(name!=="notes")rows.sort((x,y)=>x.at-y.at||Number(y.named)-Number(x.named)||x.title.localeCompare(y.title,"ko"));
       parts[name]={rows,missing:!Array.isArray(raw),invalid,issue,atSource};
     }
-    const {events,notes,jobs}=parts;
+    const {events,jobs}=parts;
     const missingSources=[];
-    for(const [key,title] of [["events","일정"],["notes","할 일"],["jobs","예약"]]){
+    for(const [key,title] of [["events","일정"],["jobs","예약"]]){
       const p=parts[key],n=data?.counts?.[key],items=data?.[key]??[];
       if(p.missing||p.invalid||p.issue||data?.sources?.[key]?.state!=="observed"||
         !Number.isFinite(p.atSource)||p.atSource>now||data.sources[key].checkedAt.length<=10||
@@ -4641,10 +4714,10 @@ function observationState(at,now){
     }
     rangeIssue=checkRange(data?.month);
     calendarInvalid=!!rangeIssue||data?.month?.source!=="google-primary"||data.month.checkedAt!==data.sources?.events?.checkedAt||data.month.count!==(data.month.items??[]).length||data?.counts?.events!==0||!Array.isArray(data?.events??[])||(data?.events??[]).length!==0;
-    badSource=missingSources.length===3?"자료":missingSources.join("·");
+    badSource=missingSources.length===2?"자료":missingSources.join("·");
     paintDay=today;tick();
     reports(data,today,now);
-    planner(home,events,notes,today,now,data);
+    planner(home,events,today,now,data);
   }
   if(typeof ResizeObserver==="function"){
     const obs=new ResizeObserver(()=>byId("month-heading")?.parentNode.nextElementSibling?._fit?.());
@@ -4654,7 +4727,12 @@ function observationState(at,now){
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint()});
   window.setInterval(()=>{if(cache&&!document.hidden)paint()},60000);
   paint();
-  const update=(value,message)=>{if(value&&parse(value.checkedAt)<parse(cache?.checkedAt))return;cache=value;if(!value){lastSuccess=lastTransfer=NaN;lastRange="미확인";infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
+  const update=(value,message)=>{if(value&&parse(value.checkedAt)<parse(cache?.checkedAt))return;if(value){
+      const {notes,counts,sources,...rest}=value;
+      value={...rest,counts:{...counts},sources:{...sources}};
+      delete value.counts.notes;delete value.sources.notes;
+    }
+    cache=value;if(!value){lastSuccess=lastTransfer=NaN;lastRange="미확인";infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
   update.connection=value=>{connected=value===true;if(!connected)cache=null;paint()};
   window.refreshMilestones=paint;
   return update;
