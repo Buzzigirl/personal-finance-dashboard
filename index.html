@@ -4412,7 +4412,17 @@ function observationState(at,now){
     if(!verified)gaps.push("종합 질문 미확인");
     if(!dailyReady)gaps.push(Number.isFinite(asOf)&&asOf<today?"오늘 일일보고 미수신":"일일보고 미확인");
     else{
-      if(source==="partial"||d.status.coverage==="partial")gaps.push("일일보고 일부 미확인");
+      const partial=source==="partial"||d.status.coverage==="partial";
+      const kstStamp=/^20\d\d-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?\+09:00$/;
+      const checked=parse(d.checkedAt);
+      const confirmed=d.status.report==="confirmed"&&data.sources.daily.checkedAt===d.sourceAsOf&&
+        kstStamp.test(d.sourceAsOf)&&kstStamp.test(d.checkedAt)&&d.checkedAt.startsWith(d.reportDate+"T")&&
+        checked>=asOf&&checked<=now&&checked<=parse(data.checkedAt)+999&&
+        ((source==="partial")===(d.status.coverage==="partial"));
+      if(confirmed&&partial)gaps.push("아침보고 완료 · 일부 자료 확인 중");
+      else if(confirmed)summary.after(el("p","아침보고 완료","subtle"));
+      else if(d.status.report==="confirmed")gaps.push("일일보고 미확인");
+      else if(partial)gaps.push("일일보고 일부 미확인");
       if(unknownActions)gaps.push("일일보고 "+(actionTotal-dailyCount)+"건 내용 확인 대기");
     }
     if(!assetQuestions||invalidAsset||assetCount!==remaining.length)gaps.push("자산 질문 미확인");
