@@ -4222,12 +4222,13 @@ function observationState(at,now){
   let lastSuccess=NaN,lastRange="미확인";
   const DAY=86400000,local=ms=>new Date(ms+32400000).toISOString(),clock=ms=>local(ms).slice(11,19);
   const dateTag=ms=>local(ms).slice(5,10).replace("-","/"),days="일월화수목금토";
-  let reportWeek=null,reportDay=null;
+  let reportWeek=null,reportDay=null,reportBoundary=Infinity;
   const dailyKinds=new Map([["decision","판단"],["approval","승인"],["information","정보 확인"]]);
   function reports(data,today,now){
     const host=byId("reports"),old=new Set([...host.querySelectorAll("details[open]")].map(x=>x.id));
     const chosen=byId("policy-jump")?.value,focused=host.contains(document.activeElement)?document.activeElement.id:"";
     host.replaceChildren();
+    reportBoundary=Infinity;
     const waiting=!data;
     if(waiting){
       reportDay=reportWeek=null;if(!connected||!navigator.onLine||!financeAllowed())return;
@@ -4246,10 +4247,12 @@ function observationState(at,now){
     const summary=el("p",null,"question-total");section.append(summary);
     const shown=new Map(),byKind=new Map();
     let questionUncertain=false;
-    const closed=x=>["answered","resolved"].includes(x.status);
+    const terminal=new Set(["answered","resolved","closed","completed","cancelled","canceled","excluded","dismissed","done"]);
+    const closed=x=>terminal.has(x.status)||terminal.has(x.state);
     function openQuestion(x){
-      if(x.status==null||x.status==="open")return true;
-      if(!closed(x))questionUncertain=true;
+      if(closed(x))return false;
+      if([x.status,x.state].every(v=>v==null||v==="open"||v==="reopened"))return true;
+      questionUncertain=true;
       return false;
     }
     const record=(kind,n=1)=>byKind.set(kind,(byKind.get(kind)||0)+n);
@@ -4278,7 +4281,7 @@ function observationState(at,now){
         const id=JSON.stringify(["decision",x.category,x.id]);
         const prev=entries.get(id);
         if(typeof x.question!=="string"||!x.question.trim()||x.question.length>300||
-          prev===null||prev&&(prev.question!==x.question||prev.status!==x.status)){
+          prev===null||prev&&(prev.question!==x.question||prev.status!==x.status||prev.state!==x.state)){
           verified=false;entries.set(id,null);continue;
         }
         entries.set(id,x);
@@ -4289,19 +4292,41 @@ function observationState(at,now){
     const dailyReady=eligible&&known&&state&&["reviewed","partial"].includes(d.status.coverage);
     if(dailyReady)for(const a of actions){
       const detail={approval:"승인 여부를 알려주시면 진행 범위를 정할 수 있습니다.",decision:"어느 방법으로 진행할지 선택해 주세요.",information:"확인된 내용만 알려주세요. 다음 보고에 반영할 기준입니다."};
-      if(a.id.startsWith("note-"))continue;
+      if(a.id.startsWith("note-")||!openQuestion(a))continue;
       if(ask(a.id,a.question,"일일보고 · "+detail[a.kind],({calendar:"일정",note:"메모",mail:"메일"})[a.id.split("-")[0]]||"보고",a.number))dailyCount++;
     }
     const assetQuestions=brief?.checkedAt<=now&&now-brief.checkedAt<480000&&Array.isArray(brief.questions)?brief.questions:null;
     const invalidAsset=assetQuestions?.some(x=>!x||typeof x!=="object"||Array.isArray(x));
-    const activeQuestions=(assetQuestions||[]).filter(x=>x&&typeof x==="object"&&!["transaction","manual","notice"].includes(x.domain)&&(x.detailVersion!=null||openQuestion(x)));
-    const detailRows=activeQuestions.filter(r=>r?.domain==="insurance"&&r.detailVersion!=null);
-    const insurance=detailRows.some(r=>r.detailVersion===2)?detailRows.filter(r=>r.detailVersion===2):detailRows;
-    const remaining=insurance.length?activeQuestions.filter(r=>r.domain!=="insurance"):activeQuestions;
+    const candidates=(assetQuestions||[]).filter(x=>x&&typeof x==="object"&&!Array.isArray(x)&&!["transaction","manual","notice"].includes(x.domain));
+    const assetId=r=>JSON.stringify(["asset",r.domain,r.key,r.number,r.code,r.subject]);
+    const grouped=x=>x.domain==="insurance"&&(x.items!=null||x.keys!=null||x.detailVersion!=null&&typeof x.question!=="string");
+    const keyOf=x=>grouped(x)?JSON.stringify(["policy-group",x.title,x.document,x.keys]):assetId(x);
+    const stopped=new Set(candidates.filter(closed).map(keyOf));
+    const insurance=[],remaining=[];
+    let invalidPolicy=false;
+    for(const x of candidates){
+      if(stopped.has(keyOf(x))){
+        if(!closed(x))questionUncertain=true;
+        continue;
+      }
+      if(!grouped(x)){
+        if(openQuestion(x))remaining.push(x);
+        continue;
+      }
+      const marker=x.detailVersion===2&&x.state==="no_decision"&&x.status==null&&
+        Number.isSafeInteger(x.pendingCount)&&x.pendingCount>0&&x.items==null;
+      if(marker){insurance.push(x);continue}
+      if(x.detailVersion!==2||!Array.isArray(x.items)||!x.items.length||
+        !Array.isArray(x.keys)||!x.keys.length||!x.title||!x.document||!openQuestion(x)){
+        invalidPolicy=true;
+        continue;
+      }
+      insurance.push(x);
+    }
     for(const r of remaining||[]){
       const hint=r.key==="saving"?"저축 · 월 납입 계획과 확인된 잔액을 구분하는 데 필요합니다.":"주식 · 맞으면 해당 티커를, 다르면 실제 티커를 알려주세요. 확인 전에는 평가액에서 제외합니다.";
       if(typeof r.key!=="string"||!r.key)continue;
-      const assetKey=JSON.stringify(["asset",r.domain,r.key,r.number,r.code,r.subject]);
+      const assetKey=assetId(r);
       const extra=({personal:"개인",life:"일상",family:"가족",task:"할 일",memo:"메모",housing:"주거",saving:"저축",stock:"주식",operation:"운영",insurance:"보험",loan:"대출",calendar:"일정",system:"시스템",command:"지휘부",report:"보고·예약",asset:"자산"})[r.domain];
       if(extra&&typeof extra==="string"){if(ask(assetKey,r.question,r.hint,extra,r.number))assetCount++;continue}
       if(ask(assetKey,r.question,r.key?.startsWith("stock-")||r.key==="saving"?hint:"본인 확인 후에만 반영합니다.",r.key==="saving"?"저축":r.key?.startsWith("stock-")?"주식":"자산",r.number))assetCount++;
@@ -4316,7 +4341,7 @@ function observationState(at,now){
       for(const group of insurance){
         if(!Array.isArray(group.items))continue;
         for(const r of group.items){
-          if(typeof r?.subject!=="string"||!Number.isSafeInteger(r.number))continue;
+          if(typeof r?.subject!=="string"||!Number.isSafeInteger(r.number)||!openQuestion(r))continue;
           if(!links.has(r.subject))links.set(r.subject,new Map());
           const topics=links.get(r.subject);
           if(!topics.has(group.title))topics.set(group.title,[]);
@@ -4329,7 +4354,7 @@ function observationState(at,now){
         if(!Array.isArray(group.items))continue;
         for(const row of group.items){
           if(!Number.isSafeInteger(row?.number) || row.number<1)continue;
-          const signature=JSON.stringify([group.title,row.key,row.code,row.subject,row.question,row.known,row.status]);
+          const signature=JSON.stringify([group.title,row.key,row.code,row.subject,row.question,row.known,row.status,row.state]);
           if(rowsByNumber.has(row.number)&&rowsByNumber.get(row.number)!==signature){
             rowsByNumber.set(row.number,null);complete=false;
           }else rowsByNumber.set(row.number,signature);
@@ -4381,7 +4406,7 @@ function observationState(at,now){
     }
     const gaps=[];
     const anyChecked=verified||dailyReady||assetQuestions&&!invalidAsset&&insuranceReady;
-    const actionTotal=dailyReady?actions.filter(a=>!a.id.startsWith("note-")).length:0;
+    const actionTotal=dailyReady?actions.filter(a=>!a.id.startsWith("note-")&&!closed(a)).length:0;
     const unknownActions=actionTotal>dailyCount;
     if(questionUncertain)gaps.push("질문 상태 확인 대기");
     if(!verified)gaps.push("종합 질문 미확인");
@@ -4391,10 +4416,10 @@ function observationState(at,now){
       if(unknownActions)gaps.push("일일보고 "+(actionTotal-dailyCount)+"건 내용 확인 대기");
     }
     if(!assetQuestions||invalidAsset||assetCount!==remaining.length)gaps.push("자산 질문 미확인");
-    if(assetQuestions&&!insuranceReady)gaps.push("보험 질문 미확인");
+    if(assetQuestions&&(invalidPolicy||!insuranceReady))gaps.push("보험 질문 미확인");
 
     const count=[...byKind.values()].reduce((n,v)=>n+v,0);
-    summary.append(el("strong",count?"답변 대기 "+count+"건":!anyChecked||questionUncertain||unknownActions||remaining.length>assetCount?"질문 확인 중":gaps.length?"확인한 범위에서 답변이 필요한 질문이 없습니다.":"답변이 필요한 질문이 없습니다."));
+    summary.append(el("strong",count?"답변 대기 "+count+"건":!anyChecked||questionUncertain||unknownActions||remaining.length>assetCount||(!verified&&inbox?.count>0)||(!dailyReady&&asOf>=today&&d?.summary?.actionCount>0)?"질문 확인 중":gaps.length?"확인한 범위에서 답변이 필요한 질문이 없습니다.":"답변이 필요한 질문이 없습니다."));
     if(count)summary.append(el("div",[...byKind].map(([name,n])=>name+" "+n+"건").join(" · ")));
     if(gaps.length)summary.append(el("small",gaps.join(" · ")));
     if(waiting)return;
@@ -4408,13 +4433,14 @@ function observationState(at,now){
     const expected=new Map(plan.filter(p=>Object.hasOwn(jobNames,p?.id)&&Number.isSafeInteger(p.at)&&p.at>=monday&&p.at<monday+7*DAY).map(p=>[slotKey(p.id,p.at),p]));
     const fullPlan=expected.size===21&&plan.length===21&&Object.keys(jobNames).every(id=>plan.filter(p=>p.id===id).length===(["dawn","morning"].includes(id)?7:1));
     const list=[],seen=new Set(),ids=new Set();
-    const jobs=Array.isArray(data.jobs)?data.jobs:[];
-    let uncertain=data.sources?.jobs?.state!=="observed"||!Number.isFinite(parse(data.sources?.jobs?.checkedAt))||now-parse(data.sources?.jobs?.checkedAt)>480000;
+    const input=Array.isArray(data.jobs)?data.jobs:[];
+    const jobs=input.filter(j=>typeof j?.id==="string"&&Object.hasOwn(jobNames,j.id));
+    let uncertain=jobs.length!==input.length||data.sources?.jobs?.state!=="observed"||!Number.isFinite(parse(data.sources?.jobs?.checkedAt))||now-parse(data.sources?.jobs?.checkedAt)>=480000;
     for(const job of jobs){
       if(!Object.hasOwn(jobNames,job?.id)||ids.has(job.id)){uncertain=true;continue}
       ids.add(job.id);
-      const rows=job.week??[];
-      if(job.weekUnavailable||!Array.isArray(rows)||rows.length!==job.weekCount)uncertain=true;
+      const rows=Array.isArray(job.week)?job.week:[];
+      if(job.weekUnavailable||!Array.isArray(job.week)||rows.length!==job.weekCount)uncertain=true;
       const push=(r)=>{
         const t=parse(r?.scheduledAt),key=job.id+"-"+t;
         if(!Number.isFinite(t)||seen.has(key)||t<monday||t>=monday+7*DAY){uncertain=true;return}
@@ -4429,25 +4455,25 @@ function observationState(at,now){
     uncertain=uncertain||parse(data.sources?.jobs?.checkedAt)>now;
     function observed(job){
       const src=data.sources?.jobs,at=parse(src?.checkedAt);
-      return ["partial","observed"].includes(src?.state)&&at<=now&&now-at<=480000&&
-        (src.state==="observed"||job.weekObservedAt===src.checkedAt)&&!job.weekUnavailable&&
-        job.weekCount===job.week?.length&&jobs.filter(j=>j?.id===job.id).length===1
+      return ["partial","observed"].includes(src?.state)&&at<=now&&now-at<480000&&
+        (src.state==="observed"||job.weekObservedAt===src.checkedAt)&&!job.weekUnavailable&&!["paused","unregistered","unavailable"].includes(job.status)&&
+        Array.isArray(job.week)&&job.weekCount===job.week.length&&jobs.filter(j=>j?.id===job.id).length===1
     }
     function success({job,r,t,proven}){
       if(proven)return true;
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
-      return (!plan.length||expected.has(slotKey(job.id,t)))&&observed(job)&&job.week.filter(x=>parse(x.scheduledAt)===t).length===1&&finish<=parse(data.sources.jobs.checkedAt)&&t<=now&&r.status==="completed"&&r.execution==="completed"&&r.result==="confirmed"&&r.resultCount===1&&Number.isFinite(start)&&finish>=start&&finish<=now&&!r.failureReason&&r.delivery!=="failed"&&!job.weekUnavailable
+      return (!plan.length||expected.has(slotKey(job.id,t)))&&observed(job)&&job.week.filter(x=>parse(x?.scheduledAt)===t).length===1&&finish<=parse(data.sources.jobs.checkedAt)&&t<=now&&r.status==="completed"&&r.execution==="completed"&&r.result==="confirmed"&&r.resultCount===1&&Number.isFinite(start)&&finish>=start&&finish<=now&&!r.failureReason&&r.delivery!=="failed"&&!job.weekUnavailable
     }
     // Only authenticated, versioned evidence for the exact scheduled occurrence.
     const archive=data.weekResults,proofs=archive?.version===1&&archive.monday===monday&&Array.isArray(archive.entries)?archive.entries:[];
     for(const x of list){
-      if(!fullPlan||!expected.has(x.key)||x.t>now||list.filter(y=>y.key===x.key).length!==1)continue;
+      if(!fullPlan||!expected.has(x.key)||jobs.filter(j=>j.id===x.job.id).length!==1||x.t>now||list.filter(y=>y.key===x.key).length!==1)continue;
       const hits=proofs.filter(p=>p?.id===x.job.id&&p.at===x.t);
       if(hits.length!==1)continue;
       const p=hits[0],r=x.r,src=parse(data.sources.jobs?.checkedAt);
       if(!Number.isSafeInteger(p.seen)||p.seen>now||p.seen>parse(data.checkedAt)||p.seen<x.t||
          !Number.isSafeInteger(p.start)||!Number.isSafeInteger(p.finish)||p.start<x.t-900000||p.finish<p.start||p.finish>p.seen)continue;
-      if(src>=p.seen&&(r.failureReason||r.delivery==="failed"||["failed","cancelled","quiet"].includes(r.status)||r.resultCount>1))continue;
+      if((!Number.isFinite(src)||src>=p.seen)&&(r.execution==="failed"||r.result==="rejected"||r.startedAt&&parse(r.startedAt)!==p.start||r.failureReason||r.delivery==="failed"||["failed","cancelled","quiet"].includes(r.status)||r.resultCount>1))continue;
       x.proven=true;
       if(!success(x))x.r={...r,startedAt:new Date(p.start).toISOString(),finishedAt:new Date(p.finish).toISOString(),result:"confirmed",execution:"completed",status:"completed",resultCount:1,delivery:p.delivered?"confirmed":"unknown"};
     }
@@ -4465,6 +4491,10 @@ function observationState(at,now){
       b.onclick=()=>{reportDay=day;paint();byId("report-week")?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};strip.append(b);
     }
     const checked=parse(data.sources?.jobs?.checkedAt);
+    for(const at of [checked+480000,parse(data.checkedAt)+480000,...list.map(x=>x.t),
+      ...jobs.flatMap(j=>[parse(j.assignedAt),parse(j.weekAsOf)+480000])]){
+      if(at>now&&at<reportBoundary)reportBoundary=at;
+    }
     week.append(el("p",(Number.isFinite(checked)?stamp(checked)+" 확인 · ":"")+(uncertain?"일부 예약 미확인":"이번 주 "+list.length+"회"),"subtle"));
     const desc=(parent,{job,r,t,key,proven})=>{
       const fold=el("details");fold.id="run-"+key;fold.open=old.has(fold.id);
@@ -4472,19 +4502,34 @@ function observationState(at,now){
       const result=proven?"결과 확인":!observed(job)||t>now?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
       const completed=success({job,r,t,proven});
-      const status=proven?"● 실시 완료":!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
-      const header=el("summary");const tone=proven?"success":!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
+      const src=data.sources?.jobs||{},seenAt=parse(src.checkedAt),prior=parse(job.weekAsOf),nominal=parse(job.nextAt),assigned=parse(job.assignedAt);
+      const currentPlan=src.state==="partial"&&job.weekUnavailable&&job.status==="unavailable"&&!data.offline&&navigator.onLine&&fullPlan&&
+        job.checkedAt===src.checkedAt&&seenAt<=now&&now-seenAt<480000&&seenAt<=parse(data.checkedAt)+1000&&prior>=monday&&prior<=seenAt&&seenAt>=monday&&fresh&&
+        jobs.filter(j=>j.id===job.id).length===1&&Array.isArray(job.week)&&job.weekCount===job.week.length&&
+        job.week.length===plan.filter(p=>p.id===job.id).length&&
+        job.week.every(w=>expected.has(slotKey(job.id,parse(w?.scheduledAt))))&&
+        new Set(job.week.map(w=>parse(w?.scheduledAt))).size===job.week.length&&
+        expected.get(key)?.uncertain===false&&data.weekResults?.monday===monday;
+      // Only current source timestamps support an assignment. Retained rows only check consistency.
+      const retained=currentPlan&&now-prior<480000;
+      const planned=currentPlan&&r.status==="scheduled"&&!r.failureReason&&r.execution!=="failed"&&r.result!=="rejected"&&!r.startedAt&&!r.finishedAt&&r.delivery!=="failed"&&
+        t>now&&assigned>now&&Math.abs(assigned-nominal)<=900000&&nominal<=t&&
+        nominal===Math.min(...plan.filter(p=>p.id===job.id&&p.at>seenAt).map(p=>p.at))&&
+        expected.get(slotKey(job.id,nominal))?.uncertain===false;
+      const hint=job.status==="paused"?"중지":retained&&r.status==="cancelled"?"직전 취소":retained&&r.status==="failed"?"직전 실패":planned?(t===nominal?"예정":"주간 계획 · 배정 미확인"):"";
+      const status=proven?"● 실시 완료":hint?hint:!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
+      const header=el("summary");const tone=proven?"success":planned?"normal":!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
         ["scheduled","running"].includes(r.status)&&status!=="실행 확인 중"?"normal":
         completed?"success":"attention";
       header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status,tone));fold.append(header);
-      if(!observed(job))fold.append(el("p",Number.isFinite(parse(job.weekAsOf))?"직전 "+stamp(parse(job.weekAsOf))+" 기준 · 현재 수집 보류":"현재 수집 보류"));
+      if(!observed(job)&&!planned)fold.append(el("p",Number.isFinite(parse(job.weekAsOf))?"직전 "+stamp(parse(job.weekAsOf))+" 기준 · 현재 수집 보류":"현재 수집 보류"));
       const fmt=x=>Number.isFinite(parse(x))?stamp(parse(x)):"미확인";
-      const next=list.filter(x=>x.job.id===job.id&&x.t>Math.max(t,now)).map(x=>x.t).sort((a,b)=>a-b)[0];
-      for(const [k,v] of [["예정",stamp(t)],["시작",fmt(r.startedAt)],["종료",fmt(r.finishedAt)],["결과",result],["전달",r.delivery==="confirmed"?"확인":r.delivery==="failed"?"실패":"미확인"],["다음 예정",next?stamp(next):parse(job.nextAt)>t?fmt(job.nextAt):"미확인"]]){
+      const next=observed(job)&&list.filter(x=>x.job.id===job.id&&x.t>Math.max(t,now)).map(x=>x.t).sort((a,b)=>a-b)[0];
+      for(const [k,v] of [["예정",stamp(t)],["시작",fmt(r.startedAt)],["종료",fmt(r.finishedAt)],["결과",result],["전달",r.delivery==="confirmed"?"확인":r.delivery==="failed"?"실패":"미확인"],["다음 예정",next?stamp(next):(observed(job)||planned)&&parse(job.nextAt)>t?fmt(job.nextAt):"미확인"]]){
         const row=el("div");row.append(el("span",k),el("b",v));fold.append(row);
       }
       if(parse(r.pendingUntil)>now)fold.append(el("p",fmt(r.pendingUntil)+"까지 결과 대기"));
-      if(parse(job.assignedAt)>now)fold.append(el("p","다음 배정 "+fmt(job.assignedAt)));
+      if((observed(job)||planned)&&parse(job.assignedAt)>now)fold.append(el("p","다음 배정 "+fmt(job.assignedAt)));
       for(const [k,n] of [["시도",r.attemptCount],["결과",r.resultCount]])if(Number.isSafeInteger(n)&&n>=2)fold.append(el("p",k+" "+n+"건 · 중복 여부 미확인"));
       parent.append(fold);
     };
@@ -4706,7 +4751,7 @@ function observationState(at,now){
   badge.onclick=()=>{infoBox.hidden=!infoBox.hidden;badge.setAttribute("aria-expanded",String(!infoBox.hidden))};
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!infoBox.hidden){badge.click();badge.focus({preventScroll:true})}});
   function tick(){
-    if(paintDay!==undefined&&Date.now()>=paintDay+DAY){paint();return}
+    if(paintDay!==undefined&&Date.now()>=Math.min(paintDay+DAY,reportBoundary)){paint();return}
     const now=Date.now(),src=cache?.sources?.events,at=parse(src?.checkedAt),transfer=parse(cache?.checkedAt);
     const m=cache?.month,valid=Number.isFinite(at)&&at<=now&&src.checkedAt.length>10;
     const sent=Number.isFinite(transfer)&&transfer<=now&&cache?.checkedAt?.length>10;
@@ -4827,7 +4872,7 @@ function observationState(at,now){
     rangeIssue=checkRange(data?.month);
     calendarInvalid=!!rangeIssue||data?.month?.source!=="google-primary"||data.month.checkedAt!==data.sources?.events?.checkedAt||data.month.count!==(data.month.items??[]).length||data?.counts?.events!==0||!Array.isArray(data?.events??[])||(data?.events??[]).length!==0;
     badSource=missingSources.length===2?"자료":missingSources.join("·");
-    paintDay=today;tick();
+    paintDay=today;reportBoundary=Infinity;tick();
     reports(data,today,now);
     planner(home,events,today,now,data);
   }
@@ -4859,8 +4904,11 @@ const updateAgenda=setupAgenda();
   const list=document.getElementById("mail-private-list");
   const direct=document.getElementById("gmail-connect");
   let stop,epoch=0,previous;
+  // A token refresh for the same owner must not let an older response reopen a question.
+  const stamps=new Map();
   function reset(message,all){
     ++epoch;
+    if(all)stamps.clear();
     lockFinance(!all&&message==="본인 계정 확인 중");
     stop?.();stop=null;window.ownerBrief?.(null);updateAgenda.connection(false);
     if(all)window.clearDashboardGmail?.();
@@ -4886,10 +4934,9 @@ const updateAgenda=setupAgenda();
       status.textContent=message;
       list.replaceChildren();
     }
-    function render(snapshot,current){
-      const {feed,requests={},management}=snapshot.val()||{};
-      window.ownerBrief?.(snapshot.val()?.assetBrief);
-      updateAgenda(management);
+    function render(snapshot,current,receive){
+      const {feed,requests={},management,assetBrief}=snapshot.val()||{};
+      receive(management,assetBrief);
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
       const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
       const stale=Date.now()-feed.checkedAt>900000;
@@ -4949,6 +4996,28 @@ const updateAgenda=setupAgenda();
         const refreshTimer=setTimeout(()=>{if(current()&&navigator.onLine)user.getIdToken().catch(()=>{})},Math.max(1000,until-Date.now()-55000));
         show("맥 Mail 연결 중");
         let live=false,expiry,offAccount,revision=0;
+        function accept(key,at,part){
+          const last=stamps.get(key);
+          if(!Number.isSafeInteger(at)||at>Date.now()||last&&at<last.at)return false;
+          if(last&&at===last.at){
+            if(last.conflict||JSON.stringify(part)!==JSON.stringify(last.part)){
+              last.conflict=true;return false;
+            }
+          }else stamps.set(key,{at,part});
+          return true;
+        }
+        function receive(home,assets){
+          const stamp=Date.parse(home?.checkedAt);
+          if(assets&&!accept("assets",assets.checkedAt,assets.questions))assets={...assets,questions:null};
+          if(home){
+            const decisions=accept("decisions",stamp,home.decisions)?home.decisions:null;
+            const daily=home.daily,asOf=Date.parse(daily?.sourceAsOf);
+            const validDaily=daily&&asOf<=stamp+999&&accept("daily",asOf,[daily.reportDate,daily.status,daily.summary,daily.actions]);
+            home={...home,decisions,daily:validDaily?daily:null};
+          }
+          window.ownerBrief?.(assets);
+          updateAgenda(home);
+        }
         function clearAccount(){
           ++revision;clearTimeout(expiry);offAccount?.();offAccount=null;
           renderTossAccount(null);
@@ -4993,7 +5062,7 @@ const updateAgenda=setupAgenda();
             if(!valid()||turn!==version)return;
             button.hidden=false;
             if(!offAccount)watchAccount();
-            render(snapshot,valid);
+            render(snapshot,valid,receive);
           },()=>{if(seq===sequence)deny()});
         };
         let dbOnline=false;
