@@ -813,6 +813,68 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 .bank-sheet strong{color:#124ebd}
 .bank-sheet small{grid-column:1/-1;color:#4b6179;line-height:1.5;font-size:.82rem}
 .bank-sheet+.bank-sheet,.bank-line{border-top:1px solid #e2eaf2}
+.planner .month-list{padding-block:3px;align-self:start}
+.month-list .month-head button{min-height:34px;border-radius:10px}
+.month-list .month-head h2{font-size:1rem}
+.month-list .date-grid{margin-block:2px 0}
+.month-list .date-grid>b{padding-bottom:2px}
+.month-list .date-grid button .date-item{white-space:nowrap;text-wrap:nowrap;line-height:1.5;letter-spacing:-.045em;font-size:12px;color:#334155;background:#eef1f5}
+.month-list .date-grid button .date-item[data-kind="생일"]{background:#ffe4ef;color:#93245c}
+.month-list .date-grid button .date-item[data-kind="기념"]{background:#ffdfdc;color:#992825}
+.month-list .date-grid button .date-item[data-kind="기일"]{background:#dcf6ff;color:#155772}
+.month-list .date-grid button .date-item[data-kind="식사"]{background:#d9f6e4;color:#125539}
+.month-list .date-grid button .date-item[data-kind="업무"]{background:#e0ebff;color:#244f97}
+.month-list .date-grid button.adjacent .date-item{background:#f1f3f7;color:#59677a}
+.planner .slot strong{overflow-wrap:anywhere}.planner .slot.cancelled strong{text-decoration:line-through}
+#summary .card-totals:nth-child(1){background:linear-gradient(160deg,#fff 40%,#e5f1ff)}
+#summary .card-totals:nth-child(2){background:linear-gradient(160deg,#fff 40%,#e1f7ec)}
+#summary .summary-card.pocket{padding:6px 10px;min-height:0}
+#summary .pocket .balance-toggle>.pocket-caption{grid-row:2;margin:0}
+#summary .pocket .pocket-track{grid-row:3;margin:2px 0}
+#loans #finance-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#finance-modes button{padding-inline:1px}
+#loans #apartment-section{grid-column:1/-1;min-width:0;padding:14px 12px}#apartment-section p{font-size:.84rem;color:#52617a;line-height:1.55}#apartment-section .point{display:flex;justify-content:space-between;gap:10px;font-size:.9rem}#apartment-section .point strong{text-align:right}
+#apartment-section summary{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:650;min-height:48px;cursor:pointer}
+#apartment-section summary b{margin-left:auto}
+#apartment-section summary:after{content:"＋"}
+#apartment-section details[open] summary:after{content:"−"}
+#apartment-section details{border-top:1px solid #e4ebf3;padding:5px}
+#apartment-section .point{padding:8px 0;overflow-wrap:anywhere}
+#asset-section .reference-box{margin-top:4px;padding-top:6px}
+#recent-toggle{font-size:1.4rem;background:transparent;color:var(--green)}
+#bank-alerts .bank-sheet>summary{min-height:44px;padding-block:6px}
+#reports .report-request strong{white-space:pre-wrap}
+#card-list [data-card-id=hyundai_mom] summary .card-name strong{white-space:nowrap;font-size:clamp(11px,3.55vw,15px)}
+.planner .month-list .month-head button{height:36px;min-height:36px;padding-block:0;line-height:1}
+.planner .month-list .month-head{min-height:36px}
+.planner .month-list .date-grid{margin-block:0}
+.planner .month-list .date-grid>b{padding-block:0}
+#reports .report-request[data-kind="아파트"] b{background:#efeaff;color:#613e96}
+#reports .report-request[data-kind="생활"] b{background:#fff2d6;color:#794710}
+#card-list [data-card-id=hyundai_mom] .card-value strong{font-size:clamp(11px,3.35vw,14px);white-space:nowrap}
+#card-list [data-card-id=hyundai_mom] summary .card-name{overflow-wrap:anywhere}
+#apartment-section[hidden]{display:none!important}
+.month-list .date-grid>button{height:89px;min-height:89px;max-height:89px;padding:1px 0;gap:1px}
+.month-list .date-grid>button time,.month-list .date-grid>button:has(small) time{line-height:22px;min-height:22px;height:22px;min-width:22px;margin-block:0}
+.month-list .date-grid>button .date-item{flex:none;box-sizing:border-box;line-height:18px;min-height:18px;height:18px;padding:0;margin:0;max-width:none;letter-spacing:-.04em}
+.month-list .date-grid button .date-item[data-kind="약속"]{color:#8d4508;background:#ffedd5}
+.month-list .date-grid button .date-item[data-kind="가족·진료"]{color:#633699;background:#efe6ff}
+.month-list .date-grid button .date-item[data-kind="기한"]{color:#705404;background:#fff4bb}
+.month-list .date-grid>button.adjacent:has(small) small{position:absolute;right:0;top:1px}
+.month-list .date-grid>button.adjacent:has(small) time{font-size:10px;min-width:0;margin-right:14px}
+.month-list .date-grid>button:has(small) small{font-size:10px;line-height:14px}
+#insurance-info .family-summary button strong,#insurance-info .family-summary button small{display:block;white-space:nowrap;font-size:clamp(11px,3vw,14px);letter-spacing:-.055em}
+@media(max-width:440px){#insurance-info .family-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#insurance-info .family-summary button{padding:6px 2px}}
+#summary .card-totals .summary-value{font-variant-numeric:tabular-nums}
+@media(max-width:370px){#summary .card-totals .summary-value{font-size:clamp(11px,3.45vw,13px);letter-spacing:-.06em}}
+.planner button.slot{display:grid;width:100%;background:transparent;text-align:left;border:0;border-bottom:1px solid #edf1f6;color:inherit;cursor:pointer;min-height:44px;padding:8px 0}
+.planner button.slot strong{display:flex;align-items:center;min-width:0;gap:4px}
+.slot .label{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.slot[aria-expanded=true] .label{white-space:normal;overflow-wrap:anywhere}
+.slot em{margin:0;flex:none}
+.month-list .date-grid>button.official:not(.current-date) time,.month-list .date-grid>button:nth-child(7n+1):not(.current-date) time{color:#bd2445}
+.month-list .date-grid>button.official.current-date time{background:#bd2445}
+.month-list .date-grid .date-item[data-kind=공휴일]{background:#ffe4e6;color:#a31833}
 </style>
 <style>
 #sync-info{white-space:pre-line;line-height:1.6;max-width:min(90vw,24rem);overflow-wrap:anywhere}
@@ -944,6 +1006,7 @@ SOFTWARE.
       <section class="update-box" id="loan-section">
         <div class="update-body" id="loan-body">본인 전용 자료 연결 대기</div>
       </section>
+      <section class="update-box" id="apartment-section" hidden></section>
       <div id="stock-section"><p class="detail-title">본인 전용 자료 연결 대기</p></div>
       </div>
       <div data-view="agenda" id="agenda" hidden>
@@ -1404,6 +1467,7 @@ SOFTWARE.
       return true;
     }
     function hasBillingAmount(cardId,cycle){
+      if(cardId==="hyundai_mom"&&familyStatement(cycle))return true;
       if(cardId==="living") return livingLedger(cycle).recorded;
       var rows=billingItems(cardId,cycle);
       if(rows.some(foreignPending)&&!rows.some(x=>billedAmount(x)>0)&&cycle>BILLING_CYCLE&&cardId!=="samsung") return false;
@@ -1456,6 +1520,24 @@ SOFTWARE.
       var installment=scheduledSamsungRow(card,cycle);
       if(installment) items.push(installment);
       return items.filter(item=>item.paidImmediately===true&&affectsCardTotal(item)&&billedAmount(item)>0);
+    }
+    function cycleView(card,cycle){
+      const fixed=card.id==="hyundai_mom"?familyStatement(cycle):null;
+      const rows=Object.values(effectiveTransactions()).filter(r=>r.cardId===card.id&&itemCycle(r)===cycle&&r.recordType==="statement"&&r.status==="confirmed"&&Number.isSafeInteger(r.amount));
+      const bill=fixed??(rows.length===1?rows[0]:null);
+      const check=statementChecks().find(x=>x.scope==="card"&&x.cardId===card.id&&x.cycle===cycle);
+      const matched=check&&["detail_match","total_match"].includes(check.status);
+      const confirmed=!!bill||!!matched||!!(cycle===BILLING_CYCLE&&card.statementConfirmed);
+      const known=confirmed||hasBillingAmount(card.id,cycle)&&(cycle===BILLING_CYCLE||!!scheduledSamsungRow(card,cycle)||billingItems(card.id,cycle).some(r=>affectsCardTotal(r)));
+      const amount=bill?.amount??(matched?cardPaymentDue(card,cycle):cycle===BILLING_CYCLE&&card.statementConfirmed?card.amount:cardAmount(card,cycle));
+      return {amount,confirmed,known:known&&Number.isSafeInteger(amount)&&(!(!fixed&&rows.length>1)),due:fixed?.amount??cardPaymentDue(card,cycle)}
+    }
+    function familyStatement(cycle){
+      const x=brief?.familyStatement;
+      return x?.cycle===cycle&&Number.isSafeInteger(x.amount)&&x.amount>=0&&validDay(x.withdrawal)?x:null
+    }
+    function familyDue(card,cycle=activeCycle){
+      return familyStatement(cycle)?.amount??cardPaymentDue(card,cycle);
     }
     function cardPaymentDue(card,cycle=activeCycle){
       var amount=cardAmount(card,cycle);
@@ -1739,7 +1821,7 @@ SOFTWARE.
       if(known){
         const pct=balance/limit*100,bar=make("i");
         bar.style.width=Math.min(100,pct)+"%";track.append(bar);
-        note="월 "+money(limit)+" 기준 · "+pct.toLocaleString("ko-KR",{maximumFractionDigits:2})+"%"+(balance>limit?" · 기준 초과":"")+(stamp.startsWith("입금 전")?" · 입금 전 잔액":"");
+        note="월 "+money(limit)+" 기준"+(balance>limit?" · 기준 초과":"")+(stamp.startsWith("입금 전")?" · 입금 전 잔액":"");
       }
       track.setAttribute("aria-hidden","true");toggle.append(track,make("small","summary-note pocket-caption",note));
       toggle.setAttribute("aria-expanded",String(!detail.hidden));
@@ -1773,14 +1855,14 @@ SOFTWARE.
       if(!brief)i=0;
       financeMode=i;
       host.replaceChildren();
-      ["loan-section","savings-section","equity-section"].forEach((id,k)=>{
+      ["loan-section","savings-section","equity-section","apartment-section"].forEach((id,k)=>{
         const section=document.getElementById(id);
         if(section)section.hidden=k!==i;
-        const b=make("button","",["대출","저축","주식"][k]);
+        const b=make("button","",["대출","저축","주식","아파트"][k]);
         b.type="button";b.disabled=!brief;b.setAttribute("aria-pressed",String(k===i));
         b.onclick=()=>{if(!financeAllowed()||!brief)return;showMode(k);host.children[k].focus({preventScroll:true})};host.append(b)
       });
-      document.getElementById("stock-section").hidden=i===0;
+      document.getElementById("stock-section").hidden=i===0||i===3;
 
     }
     function track(host,label,actual,total,begin,end,plan=false){
@@ -1806,6 +1888,20 @@ SOFTWARE.
       const keep=!!loans.querySelector("details[open]");
       delete loans.dataset.loanStart;
       for(const host of [loans,saving])host.replaceChildren(make("p","detail-title","본인 전용 자료 연결 대기"));
+      const apartment=document.getElementById("apartment-section");
+      const opened=new Set([...apartment.querySelectorAll("details[open]")].map(d=>d.dataset.row));
+      apartment.replaceChildren();
+      const a=brief?.apartment;
+      if(a?.version===1&&Array.isArray(a.rows)){
+        apartment.append(make("h3","detail-title","아파트 · "+a.asOf+" 기준"));
+        for(const [i,r] of a.rows.entries()){
+          const fold=make("details"),head=make("summary");fold.dataset.row=String(i);fold.open=opened.has(String(i));
+          head.append(make("span","",r.label),make("b","",money(r.amount)));
+          fold.append(head);for(const [k,v] of r.items)point(fold,k,typeof v==="number"?money(v):v||"미확인");
+          apartment.append(fold)
+        }
+        apartment.append(make("p","detail-title",a.note))
+      }else apartment.append(make("p","detail-title","아파트 정산 자료 확인 대기"));
       if(!brief){showMode(0);return}
       const {loan:l,funds,stocks,quotes:q,asOf}=brief;
       loans.replaceChildren(make("h3","detail-title","예정 · 집단 주택담보대출"));
@@ -1891,11 +1987,12 @@ SOFTWARE.
     }
     function acceptBrief(value){
       if(!financeAllowed())return;
+      if(brief&&value?.checkedAt<brief.checkedAt)return;
       clearTimeout(profileTimer);
       const age=Date.now()-value?.checkedAt;
       brief=value?.version===1&&Number.isSafeInteger(value.checkedAt)&&age>=-60000&&age<480000&&value.loan&&Array.isArray(value.stocks)&&Array.isArray(value.funds)&&[0,1].every(i=>Array.isArray(value.policies?.[i]))?value:null;
       if(brief)profileTimer=setTimeout(()=>{acceptBrief(null);window.refreshMilestones?.()},480000-age);
-      try{paintBrief();renderInsurance();renderSummary();window.refreshMilestones?.()}catch{if(brief)acceptBrief(null)}
+      try{paintBrief();renderInsurance();renderSummary();renderList();renderBenefits();renderHomeFinance();window.refreshMilestones?.()}catch{if(brief)acceptBrief(null)}
     }
     if(typeof window!=="undefined"&&typeof document!=="undefined"){
     window.ownerBrief=acceptBrief;
@@ -1961,7 +2058,7 @@ SOFTWARE.
       form.elements.amount.closest("label").firstChild.textContent="금액 (원)";
       document.getElementById("entry-edit-error").textContent="";
       delete document.getElementById("loan-body").dataset.loanStart;
-      for(const id of ["insurance-info","loan-body","stock-section","private-inbox-body"])document.getElementById(id).textContent=connectionPhase==="restoring"?"연결 확인 중":"본인 연결 후 확인할 수 있습니다.";
+      for(const id of ["insurance-info","loan-body","stock-section","apartment-section","private-inbox-body"])document.getElementById(id).textContent=connectionPhase==="restoring"?"연결 확인 중":"본인 연결 후 확인할 수 있습니다.";
       localInbox?.(false);
       off?.();
     }
@@ -2024,7 +2121,7 @@ SOFTWARE.
         if(!sorted.length)continue;
         const {row,clear}=sorted[0],box=make("details","bank-sheet"),head=make("summary");
         head.append(make("b","",bank==="KB"?"KB 주계좌":"신한 주거래"),make("strong","",clear?won(row.balance):"잔액 순서 확인"));
-        head.append(make("small","",bankStamp(row.occurredAt)+" · "+(clear?"거래 후 잔액":"동일 분 잔액 순서 미확인")+" · "+sorted.length+"건"));
+        if(bank!=="KB")head.append(make("small","",bankStamp(row.occurredAt)+" · "+(clear?"거래 후 잔액":"동일 분 잔액 순서 미확인")+" · "+sorted.length+"건"));
         box.append(head);
         for(const {row:r,clear:ok} of sorted){
           const item=make("div","bank-line");
@@ -2032,7 +2129,7 @@ SOFTWARE.
             make("small","",bankStamp(r.occurredAt)+(ok?"":" · 순서 미확인")+" · 거래 후 "+won(r.balance)));
           box.append(item);
         }
-        box.append(make("small","","은행 알림 기준 · 수입과 카드 지출에 별도 합산하지 않습니다."));
+        if(bank!=="KB")box.append(make("small","","은행 알림 기준 · 수입과 카드 지출에 별도 합산하지 않습니다."));
         host.append(box);
       }
     }
@@ -2041,19 +2138,20 @@ SOFTWARE.
       if(!financeAllowed())return;
       var host=document.getElementById("summary");
       const pocket=pocketPanel(),detail=document.getElementById("pocket-detail");
-      var naver=cardPaymentDue(CARDS.find(card=>card.id==="naver"));
-      var mm=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mine"));
-      var shinhan=cardPaymentDue(CARDS.find(card=>card.id==="shinhan"));
-      var hasHyundai=hasBillingAmount("naver",activeCycle)||hasBillingAmount("hyundai_mine",activeCycle);
-      var hasMm=hasBillingAmount("hyundai_mine",activeCycle);
-      var hasShinhan=hasBillingAmount("shinhan",activeCycle);
-      var hasMom=hasBillingAmount("hyundai_mom",activeCycle);
+      const selected=id=>cycleView(CARDS.find(c=>c.id===id),activeCycle);
+      var naver=selected("naver").amount;
+      var mm=selected("hyundai_mine").amount;
+      var shinhan=selected("shinhan").amount;
+      var hasHyundai=selected("naver").known||selected("hyundai_mine").known;
+      var hasMm=selected("hyundai_mine").known;
+      var hasShinhan=selected("shinhan").known;
+      var hasMom=selected("hyundai_mom").known;
       var archived=activeCycle<BILLING_CYCLE;
-      var mom=cardPaymentDue(CARDS.find(card=>card.id==="hyundai_mom"));
-      var samsung=cardPaymentDue(CARDS.find(card=>card.id==="samsung"));
-      var hasSamsung=hasBillingAmount("samsung",activeCycle);
-      var hyundai=naver+mm+mom;
-      var total=summaryCard("현대카드 총액",hasHyundai||hasMom?signedWon(hyundai):"—",archived?"등록된 금액 합계":"","card-totals total");
+      var mom=selected("hyundai_mom").amount;
+      var samsung=selected("samsung").amount;
+      var hasSamsung=selected("samsung").known;
+      var hyundai=(selected("naver").known?naver:0)+(hasMm?mm:0)+(hasMom?mom:0);
+      var total=summaryCard("현대 회차 합계",hasHyundai||hasMom?signedWon(hyundai):"—",archived?"등록된 금액 합계":"","card-totals total");
       var issuerCheck=statementChecks().find(item=>item.scope==="issuer"&&item.issuer==="현대카드"&&item.cycle===activeCycle);
       if(issuerCheck){
         var totalAmount=total.querySelector(".summary-value"), totalLine=make("div","issuer-due");
@@ -2061,13 +2159,13 @@ SOFTWARE.
         totalLine.append(totalAmount,statementBadge(issuerCheck));
       }
       appendSummaryBreakdown(total,[
-        ["삼성카드 총액",hasSamsung?signedWon(samsung):"—"],
-        ["국민은행 출금",hasSamsung&&(hasHyundai||hasMom)?signedWon(hyundai+samsung):"—"]
+        ["삼성 회차",hasSamsung?signedWon(samsung):"—"],
+        ["KB 출금 예정",hasSamsung&&hasMom&&hasMm&&selected("naver").known?signedWon(["naver","hyundai_mine","hyundai_mom","samsung"].reduce((n,id)=>n+selected(id).due,0)):"—"]
       ]);
       var mine=summaryCard("현대 MM\n(톰 삭스)",hasMm?signedWon(mm):"—","","card-totals");
       appendSummaryBreakdown(mine,[
         ["신한카드",hasShinhan?signedWon(shinhan):"—"],
-        ["내 카드 합계",hasMm||hasShinhan?signedWon(mm+shinhan):"—"]
+        ["내 카드 합계",hasMm||hasShinhan?signedWon((hasMm?mm:0)+(hasShinhan?shinhan:0)):"—"]
       ]);
 
       var count=unresolved().length;
@@ -2159,8 +2257,15 @@ SOFTWARE.
     function detailsFor(card,cycle=activeCycle){
       var wrap=make("div","detail");
       var items=billingItems(card.id,cycle).filter(item=>foreignPending(item)||billedAmount(item)!==0);
-      if(card.id!=="tossbank")wrap.append(make("p","detail-title",billingPeriod(card.id,cycle)));
-      if(card.id==="hyundai_mom")wrap.append(make("p","detail-title","달력월별 엄마 이용분만 추정합니다. 기본 50만원 · 최고 100만원. 카드사 합산 실적은 별도입니다."));
+      if(card.id!=="tossbank")wrap.append(make("p","detail-title",["naver","hyundai_mom","hyundai_mine","shinhan"].includes(card.id)?"회차 분류 기준 · "+billingPeriod(card.id,cycle)+" · 실제 명세 기간 별도 확인":billingPeriod(card.id,cycle)));
+      if(card.id==="hyundai_mom"){
+        const bill=familyStatement(cycle),month=shiftMonth(cycle.slice(0,7),-1);
+        if(bill){
+          wrap.append(make("p","detail-title","명세서 "+won(bill.amount)+" · "+bill.withdrawal+" 출금 예정 · 실제 출금 별도 확인"));
+          if(cardPaymentDue(card,cycle)!==bill.amount)wrap.append(make("p","detail-title","장부 계산액과 명세서 차이 확인 필요"));
+        }
+        wrap.append(make("p","detail-title","막대는 "+(bill?"명세서":"회차 표시액")+" 기준입니다. "+month+" 달력월 이용분 "+won(mmBenefitSpend(month,true))+" 추정 · 기본 50만원 · 최고 100만원. 카드사 합산 실적과 다를 수 있습니다."));
+      }
       if(card.statementConfirmed&&cycle===BILLING_CYCLE){
         var itemized=items.filter(affectsCardTotal).reduce((total,item)=>total+billedAmount(item),0);
         var difference=itemized-card.amount;
@@ -2256,8 +2361,9 @@ SOFTWARE.
       ["naver","hyundai_mom","hyundai_mine","samsung","shinhan","living"].map(id=>CARDS.find(c=>c.id===id)).forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.id==="hyundai_mine"?"현대 MM (톰 삭스)":card.name));
-        var amount=cardPaymentDue(card), value=make("span","card-value");
-        var due=make("strong","",hasBillingAmount(card.id,activeCycle)?signedWon(amount):"—");
+        const view=card.id==="living"?null:cycleView(card,activeCycle);
+        var amount=view?view.amount:cardPaymentDue(card), value=make("span","card-value");
+        var due=make("strong","",(view?view.known:hasBillingAmount(card.id,activeCycle))?signedWon(amount):"—");
         var check=checks.find(item=>item.scope==="card"&&item.cardId===card.id&&item.cycle===activeCycle);
         var amountLine=check?make("span","statement-due"):value;
         if(check){
@@ -2276,19 +2382,31 @@ SOFTWARE.
         }
         if(billingItems(card.id,activeCycle).some(foreignPending)) note="원화 미확정 · "+note;
         if(card.installment) note=(card.note?card.note+" · ":"")+card.installment.paid+"/"+card.installment.total+"회";
+        const detail=detailsFor(card);
+        if(view){
+          const basis=view.confirmed?"명세서":"회차 확인분";
+          if(card.id==="hyundai_mine")note=note.split("·").filter(t=>!/(?:10일.*결제|결제.*10일)/.test(t)).join("·").trim();if(note)detail.prepend(make("p","detail-title",note));
+          note=view.known?basis:"회차 금액 미확인";
+          if(view.known)detail.prepend(make("p","detail-title",basis+" "+signedWon(amount)+" · 납부 잔액 "+signedWon(view.due)));
+        }
         summary.append(logoFor(card),name,value,make("span","toggle"));
         if(card.id==="hyundai_mom"){
-          const today=SEOUL_DATE.format(new Date()),period=activeCycle===currentBillingCycle(today)?today.slice(0,7):month;
-          const amount=mmBenefitSpend(period,true),target=1000000;
-          const bar=meterFor({performance:{target}},amount);
-          const label=period.replace("-",".")+" 엄마 이용분 추정 · "+won(amount)+" / "+won(target);
-          summary.append(make("small","card-hint",label),bar);
-          bar.setAttribute("role","meter");bar.setAttribute("aria-label","엄마 이용분 추정 · 카드사 합산 실적과 다름");
-          bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(target));bar.setAttribute("aria-valuenow",String(Math.min(target,amount)));bar.setAttribute("aria-valuetext",label);
+          if(view.confirmed)note="";
+          const target=1000000,known=view.known,bar=meterFor({performance:{target}},amount);
+          const label=(known?won(amount):"미확인")+" / "+won(target);
+          if(known){due.textContent=label;summary.append(bar)}
+          bar.setAttribute("role","meter");bar.setAttribute("aria-label","회차 금액 기준");
+          bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax",String(target));bar.setAttribute("aria-valuenow",String(Math.max(0,Math.min(target,amount))));bar.setAttribute("aria-valuetext",label);
         }
+        
         if(note)summary.append(make("small","card-hint",note));
-        var meter=card.id==="hyundai_mom"?null:meterFor(card,spend); if(meter) summary.append(meter);
-        details.append(summary,detailsFor(card)); host.append(details);
+        const target=card.id==="hyundai_mine"?1000000:card.performance?.target;
+        if(view?.known&&card.id!=="hyundai_mom"&&target>0){
+          const meter=meterFor({id:card.id,performance:{target}},amount);
+          meter.setAttribute("role","meter");meter.setAttribute("aria-label","회차 금액 비교");meter.setAttribute("aria-valuemin","0");meter.setAttribute("aria-valuemax",String(target));meter.setAttribute("aria-valuenow",String(Math.max(0,Math.min(target,amount))));
+          summary.append(meter);detail.prepend(make("p","detail-title","회차 금액 / "+won(target)+" 비교 · 혜택 실적과 별도"))
+        }
+        details.append(summary,detail); host.append(details);
       });
     }
     function renderForm(){
@@ -2389,7 +2507,7 @@ SOFTWARE.
       var loanDate=document.querySelector("[data-loan-start]")?.dataset.loanStart;
       var lifeDate=(today.slice(8)<="10"?month:shiftMonth(month,1))+"-10";
       var upcoming=[];
-      var cardDue=CARDS.filter(card=>!card.excludeFromBill).reduce((sum,card)=>sum+cardPaymentDue(card,cycle),0);
+      var cardDue=CARDS.filter(card=>!card.excludeFromBill).reduce((sum,card)=>sum+(card.id==="hyundai_mom"?familyDue(card,cycle):cardPaymentDue(card,cycle)),0);
       if(cycle>=today&&(!firebaseReady||cardDue>0)){
         upcoming.push([cycle,"카드 결제 예정","#asset-section",firebaseReady?won(cardDue)+" · 장부 기준":"장부 금액 확인 대기"]);
       }
@@ -2551,7 +2669,7 @@ SOFTWARE.
       ],"https://www.hyundaicard.com/upload/card/20241017_%ED%98%84%EB%8C%80%EC%B9%B4%EB%93%9CMM%20%EA%B0%80%EC%9D%B4%EB%93%9C%EB%B6%81_V2.pdf","실적 추정은 달력월 이용분 기준입니다. 카드사 확정 실적은 앱에서 확인할 수 있습니다.");
       var month=SEOUL_DATE.format(new Date()).slice(0,7), mmSpend=mmBenefitSpend(month);
       var tier=mmSpend>=1000000?"100만원 기준 충족 추정":mmSpend>=500000?"50만원 기준 충족 추정":"50만원 기준 집계 중";
-      var mmBill=CARDS.filter(card=>card.id==="hyundai_mine"||card.id==="hyundai_mom").reduce((sum,card)=>sum+cardPaymentDue(card),0);
+      var mmBill=CARDS.filter(card=>card.id==="hyundai_mine"||card.id==="hyundai_mom").reduce((sum,card)=>sum+(card.id==="hyundai_mom"?familyDue(card):cardPaymentDue(card)),0);
       mm.querySelector(".benefit-body").prepend(
         benefitProgress(mmSpend,mmSpend>=500000?1000000:500000,Number(month.slice(5))+"월 · "+tier+" · "),
         make("p","",billingLabel(activeCycle)+" 결제 예정액 합계 "+signedWon(mmBill))
@@ -2767,7 +2885,7 @@ SOFTWARE.
             const progress=driverPremiumProgress(driver.expense,month);
             d.append(make("p","","납입 진행 "+progress.paid+" / "+progress.total+"회 · 카드 기록 기준"));
           }
-          const details=[c.start&&"가입 "+c.start,c.end&&"만기 "+c.end,c.term,c.renew&&(role===1&&i===0?"일부 특약 기간 종료 ":"갱신 기준 ")+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
+          const details=[c.start&&"가입 "+c.start,c.end&&(c.managementEnd?"관리 만기 "+c.managementEnd+" · 증권 시각 별도 확인":"만기 "+c.end),c.term,c.renew&&(role===1&&i===0?"일부 특약 기간 종료 ":"갱신 기준 ")+c.renew,c.coverage&&"보장 "+c.coverage].filter(Boolean);
           const lifelong=!c.end&&typeof info?.condition==="string"&&/^주계약 종신(?: ·|[.]|$)/.test(info.condition);
           const missing=[!c.start&&"가입일",!c.end&&!lifelong&&"만기",!c.coverage&&"보장"].filter(Boolean);
           if(details.length)d.append(make("p","",details.join(" · ")));
@@ -2777,7 +2895,7 @@ SOFTWARE.
           const sub=make("span","policy-rate",head.children[1].textContent);
           summary.append(main,sub);
           if(c.product)summary.append(make("span","policy-product",c.product));
-          if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(lifelong?" · 주계약 종신":"")+(c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
+          if(info)summary.append(make("small","",info.asOf+" 자료 기준"+(lifelong?" · 주계약 종신":"")+(c.managementEnd?" · 관리 만기 "+c.managementEnd:c.end?" · 만기 "+c.end:"")+(c.renew?" · "+(role===1&&i===0?"특약 기준 ":"갱신 기준 ")+c.renew:"")));
           if(reported)summary.append(make("small","",reported+" 완납 확인 · 최종 수납월 미확인"));
           else if(c.once&&info?.onceAt)summary.append(make("small","",info.onceAt+" 기간 일시납 · "+(info.autoRenew===false?"직접 재가입":"자동갱신 미확인")));
           else if(c.monthly){
@@ -3799,7 +3917,7 @@ SOFTWARE.
   </script>
 <script>
 function setupAgenda(){
-  const jobNames=Object.freeze({"dawn": "새벽 변경 점검", "morning": "아침 일일보고", "week-plan": "주간 계획·날씨", "finance": "자산관리·금융 점검", "security": "맥북·Codex 안전점검", "messages": "메일·메시지 점검", "operations": "자동화 운영 점검", "archive": "채팅·노트 동기화", "weekly": "주간 종합보고"});
+  const jobNames=Object.freeze({"dawn": "새벽 변경 점검", "morning": "아침 일일 보고", "week-plan": "주간 계획·날씨", "finance": "자산관리·금융 점검", "security": "맥북·Codex 안전점검", "messages": "메일·메시지 점검", "operations": "자동화 운영 점검", "archive": "채팅·노트 동기화", "weekly": "주간 종합보고"});
   const byId=id=>document.getElementById(id);
   const el=(tag,text,css)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(css)n.className=css;return n};
   const stamp=ms=>new Date(ms+32400000).toISOString().slice(5,16).replace("-","/").replace("T"," ");
@@ -3854,7 +3972,7 @@ function observationState(at,now){
     const shown=new Set(),asked=new Set(),byKind=new Map();
     const record=(kind,n=1)=>byKind.set(kind,(byKind.get(kind)||0)+n);
     function ask(id,q,hint,category="보고",stable){
-      if(shown.has(id)||typeof q!=="string"||q.length>300||!q.endsWith("?"))return false;
+      if(shown.has(id)||typeof q!=="string"||q.length>300||(!id.startsWith("decision-")&&!q.endsWith("?")))return false;
       const fingerprint=category+"|"+q.trim().replace(/\s+/g," ");
       if(asked.has(fingerprint))return false;
       asked.add(fingerprint);shown.add(id);record(category);
@@ -3865,6 +3983,8 @@ function observationState(at,now){
       section.append(item);
       return true;
     }
+    const inbox=data.decisions,verified=inbox?.version===1&&now>=parse(data.checkedAt)&&now-parse(data.checkedAt)<480000&&inbox.count===(inbox.items??[]).length&&Array.isArray(inbox.items??[])&&new Set((inbox.items??[]).map(x=>x?.id)).size===inbox.count&&(inbox.items??[]).every(x=>Number.isSafeInteger(x?.id)&&x.id>0&&typeof x.category==="string"&&!!x.category.trim()&&typeof x.question==="string"&&!!x.question.trim()&&x.question.length<=300);
+    if(verified)for(const x of inbox.items??[])ask("decision-"+x.id,x.question,"",x.category,x.id);
     let dailyCount=0,assetCount=0,memoCount=0;
     const dailyReady=eligible&&known&&state;
     if(dailyReady)for(const a of actions){
@@ -3961,10 +4081,11 @@ function observationState(at,now){
     const complete=noteReady&&meta.state==="observed"&&notes.length===data.counts?.notes&&memoCount===pending.length&&notes.every(r=>r?.named&&r.short&&Object.hasOwn(kinds,r.origin));
     counts.push(!noteReady?"메모 확인 대기":!complete?"메모 질문 "+memoCount+"건 표시 · 일부 미확인":notes.length?(memoCount?"메모 질문 "+memoCount+"건 · ":"")+"미완료 할 일 "+(notes.length-pending.length)+"건":"메모에 미완료 할 일과 확인 질문이 없습니다.");
     const count=[...byKind.values()].reduce((n,v)=>n+v,0);
-    const partial=!insuranceReady||!dailyReady||source==="partial"||!complete||!assetQuestions||assetCount!==remaining.length||actions.length>dailyCount;
+    const partial=!verified||!insuranceReady||!dailyReady||source==="partial"||!complete||!assetQuestions||assetCount!==remaining.length||actions.length>dailyCount;
     summary.append(el("strong",count?"답변 대기 "+count+"건":partial?"질문 확인 중":"현재 답변할 질문이 없습니다."));
     if(count)summary.append(el("div",[...byKind].map(([name,n])=>name+" "+n+"건").join(" · ")));
     if(partial)summary.append(el("small",count?"확인된 항목만 표시 · 일부 자료 확인 대기":"아직 확인되지 않은 자료가 있습니다."));
+    if(!verified)counts.unshift("분야별 질문 수신 확인 필요");
     const info=el("div",null,"question-sources");
     counts.forEach(text=>info.append(el("div",text)));section.append(info);
     if(shown.size)section.append(el("p",(insuranceReady&&byKind.has("보험")?"":"참모장에게 번호와 답을 알려주세요. ")+(memoCount?"메모는 대상과 행동이 확인돼야 할 일로 분류합니다. ":"")+"답변 접수와 완료는 별개입니다.","subtle"));
@@ -3973,7 +4094,11 @@ function observationState(at,now){
     if(reportDay<monday)reportDay=today;
     if(reportWeek!==monday){reportWeek=monday;reportDay=today}
     const week=el("section",null,"block report-week"),strip=el("div",null,"week-strip");
-    week.id="report-week";host.append(week);week.append(el("h2","이번 주 예약"),strip);week.firstChild.prepend(glyph("clock"));
+    week.id="report-week";host.append(week);week.append(el("h2","이번 주 코덱스 예약 일정"),strip);week.firstChild.prepend(glyph("clock"));
+    const plan=Array.isArray(data.jobPlan)?data.jobPlan:[];
+    const slotKey=(id,t)=>id+"-"+t;
+    const expected=new Map(plan.filter(p=>Object.hasOwn(jobNames,p?.id)&&Number.isSafeInteger(p.at)&&p.at>=monday&&p.at<monday+7*DAY).map(p=>[slotKey(p.id,p.at),p]));
+    const fullPlan=expected.size===21&&plan.length===21&&Object.keys(jobNames).every(id=>plan.filter(p=>p.id===id).length===(["dawn","morning"].includes(id)?7:1));
     const list=[],seen=new Set(),ids=new Set();
     const jobs=Array.isArray(data.jobs)?data.jobs:[];
     let uncertain=data.sources?.jobs?.state!=="observed"||!Number.isFinite(parse(data.sources?.jobs?.checkedAt))||now-parse(data.sources?.jobs?.checkedAt)>480000;
@@ -3989,10 +4114,20 @@ function observationState(at,now){
       };
       if(Array.isArray(rows))for(const r of rows)push(r);
     }
-    uncertain=uncertain||ids.size!==9;
+    uncertain=uncertain||!fullPlan||ids.size!==9||jobs.some(j=>!j?.weekCount)||list.some(x=>!expected.has(x.key))||plan.some(p=>p?.uncertain||!seen.has(slotKey(p?.id,p?.at)));
+    if(fullPlan)for(const [key,p] of expected)if(!seen.has(key)){
+      list.push({key,t:p.at,job:{id:p.id,weekUnavailable:true},r:{status:"unverified"}})
+    }
+    uncertain=uncertain||parse(data.sources?.jobs?.checkedAt)>now;
+    function observed(job){
+      const src=data.sources?.jobs,at=parse(src?.checkedAt);
+      return ["partial","observed"].includes(src?.state)&&at<=now&&now-at<=480000&&
+        (src.state==="observed"||job.weekObservedAt===src.checkedAt)&&!job.weekUnavailable&&
+        job.weekCount===job.week?.length&&jobs.filter(j=>j?.id===job.id).length===1
+    }
     function success({job,r,t}){
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
-      return t<=now&&r.status==="completed"&&r.execution==="completed"&&r.result==="confirmed"&&r.resultCount===1&&Number.isFinite(start)&&finish>=start&&finish<=now&&!r.failureReason&&r.delivery!=="failed"&&!job.weekUnavailable
+      return (!plan.length||expected.has(slotKey(job.id,t)))&&observed(job)&&job.week.filter(x=>parse(x.scheduledAt)===t).length===1&&finish<=parse(data.sources.jobs.checkedAt)&&t<=now&&r.status==="completed"&&r.execution==="completed"&&r.result==="confirmed"&&r.resultCount===1&&Number.isFinite(start)&&finish>=start&&finish<=now&&!r.failureReason&&r.delivery!=="failed"&&!job.weekUnavailable
     }
     const names="월화수목금토일";
     for(let i=0;i<7;i++){
@@ -4001,7 +4136,8 @@ function observationState(at,now){
       b.type="button";b.setAttribute("aria-pressed",String(reportDay===day));b.setAttribute("aria-label",dateTag(day)+" "+names[i]+"요일");
       b.append(el("b",String(Number(local(day).slice(8,10)))),el("small",n?n+"회":uncertain?"—":"0회"));
 
-      if(!uncertain&&parse(data.sources.jobs.checkedAt)<=now&&n>0&&list.filter(x=>x.t>=day&&x.t<day+DAY).every(success)){
+      const due=plan.filter(p=>p?.at>=day&&p.at<day+DAY);
+      if(fullPlan&&due.length===n&&n>0&&due.every(p=>!p.uncertain&&list.some(x=>x.job.id===p.id&&x.t===p.at&&success(x)))){
         b.classList.add("done-day");b.lastChild.textContent="✓ "+n+"회";b.setAttribute("aria-label",b.getAttribute("aria-label")+" 모두 실시 완료")
       }
       b.onclick=()=>{reportDay=day;paint();byId("report-week")?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};strip.append(b);
@@ -4011,14 +4147,15 @@ function observationState(at,now){
     const desc=(parent,{job,r,t,key})=>{
       const fold=el("details");fold.id="run-"+key;fold.open=old.has(fold.id);
       const blocked=r.failureReason==="usage_limit"&&r.execution==="requested"&&!r.startedAt;
-      const result=t>now?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
+      const result=!observed(job)||t>now?"미확인":r.result==="confirmed"?"결과 확인":r.result==="quiet"?"정상 무보고":"결과 미확인";
       const start=parse(r.startedAt),finish=parse(r.finishedAt);
       const completed=success({job,r,t});
-      const status=completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
-      const header=el("summary");const tone=blocked||r.status==="failed"||r.delivery==="failed"?"failure":
+      const status=!observed(job)?"수집 확인 대기":r.status==="cancelled"?"취소":r.status==="partial"?"일부 확인":completed?"● 실시 완료":blocked?"시작 전 사용량 제한":r.status==="failed"?(r.startedAt?"실행 실패":"시작 미확인"):r.status==="completed"?"완료 미확인":r.status==="quiet"&&r.result==="quiet"?(t<=now?"정상 무보고":"미확인"):r.status==="scheduled"&&t<=now?"실행 확인 중":Object.hasOwn(label,r.status)?label[r.status]:"미확인";
+      const header=el("summary");const tone=!observed(job)?"attention":blocked||r.status==="failed"||r.delivery==="failed"?"failure":
         ["scheduled","running"].includes(r.status)&&status!=="실행 확인 중"?"normal":
         completed?"success":"attention";
       header.append(el("time",clock(t).slice(0,5)),el("strong",jobNames[job.id]),el("small",status,tone));fold.append(header);
+      if(!observed(job))fold.append(el("p",Number.isFinite(parse(job.weekAsOf))?"직전 "+stamp(parse(job.weekAsOf))+" 기준 · 현재 수집 보류":"현재 수집 보류"));
       const fmt=x=>Number.isFinite(parse(x))?stamp(parse(x)):"미확인";
       const next=list.filter(x=>x.job.id===job.id&&x.t>Math.max(t,now)).map(x=>x.t).sort((a,b)=>a-b)[0];
       for(const [k,v] of [["예정",stamp(t)],["시작",fmt(r.startedAt)],["종료",fmt(r.finishedAt)],["결과",result],["전달",r.delivery==="confirmed"?"확인":r.delivery==="failed"?"실패":"미확인"],["다음 예정",next?stamp(next):parse(job.nextAt)>t?fmt(job.nextAt):"미확인"]]){
@@ -4029,9 +4166,12 @@ function observationState(at,now){
       for(const [k,n] of [["시도",r.attemptCount],["결과",r.resultCount]])if(Number.isSafeInteger(n)&&n>=2)fold.append(el("p",k+" "+n+"건 · 중복 여부 미확인"));
       parent.append(fold);
     };
-    const rows=list.filter(x=>x.t>=reportDay&&x.t<reportDay+DAY).sort((a,b)=>a.t-b.t);
+    const rank=x=>x.job.id==="dawn"?0:x.job.id==="morning"?1:2;
+    const rows=list.filter(x=>x.t>=reportDay&&x.t<reportDay+DAY).sort((a,b)=>rank(a)-rank(b)||a.t-b.t);
     week.append(el("h3",dateTag(reportDay)+" 예약","detail-title"));
     for(const x of rows)desc(week,x);
+    week.append(el("p","개인 요약·입력함 각각 약 5분 주기 · 요청 시 별도 갱신 · 예약 실적 제외","subtle"),
+      el("p",Number.isFinite(parse(data.checkedAt))?"요약 최근 집계 "+stamp(parse(data.checkedAt)):"최근 집계 미확인","subtle"));
     if(!rows.length)week.append(el("p",uncertain?"회차 확인 대기":"예정된 예약 없음"));
   }
   let selectedDay=null,offset=0,baseMonth="",memoId="personal",paintDay;
@@ -4051,7 +4191,8 @@ function observationState(at,now){
     const monthInfo=cached&&month.months?.[local(first).slice(0,7)];
     const observed=parse(monthInfo?.checkedAt);
     const bounds=cached&&parse(month.from)<=first&&parse(month.to)>=next&&Number.isFinite(observed);
-    const rows=cached?(month.items||[]).map(m=>({title:m.title,at:parse(m.start),until:parse(m.endExclusive),dayOnly:m.start?.length===10})).filter(m=>Number.isFinite(m.at)&&m.until>=m.at&&typeof m.title==="string"&&m.title.length>0&&m.title.length<=100):[];
+    const colors=data?.dayKinds;
+    const rows=cached?(month.items||[]).map((m,i)=>({title:m.title,openEnd:Array.isArray(data.openEnds)&&data.openEnds.includes(i),kind:Array.isArray(colors)&&colors.length===month.count?colors[i]:null,at:parse(m.start),until:parse(m.endExclusive),dayOnly:m.start?.length===10})).filter(m=>Number.isFinite(m.at)&&m.until>=m.at&&typeof m.title==="string"&&m.title.length>0&&m.title.length<=100):[];
     const todayInfo=cached&&month.months?.[dayInfoKey]?.checkedAt===month.checkedAt;
     const sourceIssue=calendarInvalid||month?.retained||data?.sources?.events?.state!=="observed"||!noteCurrent(at,now);
     rows.sort((a,b)=>Number(b.dayOnly)-Number(a.dayOnly)||a.at-b.at);
@@ -4076,18 +4217,47 @@ function observationState(at,now){
       if(connectionPhase!=="restoring"){const a=el("a","연결 상태 확인 ›","action-link");a.href="#gmail-home";hero.append(a)}
       return
     }
-    const todays=on(focusDay);
-    if(sourceIssue&&todayInfo)hero.append(el("p","일정 갱신 지연 · 이전 일정 표시","subtle"));
-    const upcoming=liveDay&&todays.find(r=>!r.dayOnly&&r.at>now);
-    for(const e of todays){
-      const active=liveDay&&!e.dayOnly&&e.at<=now&&e.until>now;
-      const box=node(e,"slot"+(active?" active":liveDay&&e.until<=now?" elapsed":""));
-      const text=el("strong",e.title);
-      if(active)text.append(el("em","진행 중"));
-      else if(e===upcoming)text.append(el("em","다음"));
-      box.append(el("time",e.title==="시간 미정"?"미정":e.dayOnly?"종일":e.at<focusDay?"계속":clock(e.at).slice(0,5)),text);hero.append(box)
+    const todays=on(focusDay), specials=[];
+    const board=data?.timetable;
+    if(board?.version===1&&now-parse(data.checkedAt)<=480000&&!data.offline&&key>=board.from&&key<board.to&&Array.isArray(board.plans)){
+      if(!board.days?.length)hero.append(el("p","기본 시간표 휴무 기준 확인 대기","subtle"));
+      for(const r of board.specials||[])if(r.start<=key&&key<r.endExclusive)specials.push({title:r.title,kind:"special",at:focusDay,until:focusDay+DAY,dayOnly:true});
+      const extra=board.plans.filter(r=>r.date===key);
+      const skip=board.excludedDays?.includes(key);
+      const base=todayInfo&&board.days?.includes(weekday(focusDay))&&!skip&&!sourceIssue?board.base||[]:[];
+      const floating=[];
+      for(const r of [...base.map((x,slot)=>({...x,slot})).filter(x=>!extra.some(y=>y.slot===x.slot)),...extra]){
+        if(typeof r.title!=="string")continue;
+        if(r.flexible===true){
+          if(r.slot===-1&&r.kind==="planned"&&typeof r.displayTime==="string"&&/^[가-힣 ]{1,8}$/.test(r.displayTime))
+            floating.push({title:r.title,kind:r.kind,flexible:true,displayTime:r.displayTime});
+          continue
+        }
+        if(typeof r.time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time))continue;
+        const at=parse(key+"T"+r.time+":00+09:00");
+        if(Number.isFinite(at))todays.push({at,until:at,dayOnly:false,title:r.title,kind:r.kind,slot:r.slot,approximate:r.approximate})
+      }
+      todays.sort((a,b)=>Number(b.dayOnly)-Number(a.dayOnly)||a.at-b.at);
+      const lunch=todays.findIndex(r=>r.slot===1),finish=todays.findIndex(r=>r.slot===2);
+      todays.splice(lunch>=0?lunch+1:finish>=0?finish:todays.length,0,...floating)
+
     }
-    if(!todays.length)hero.append(el("p",todayInfo&&!sourceIssue?"표시할 일정이 없습니다.":"이 날짜의 일정은 미조회입니다."));
+    if(sourceIssue&&todayInfo)hero.append(el("p","일정 갱신 지연 · 이전 일정 표시","subtle"));
+    const upcoming=liveDay&&todays.find(r=>!r.dayOnly&&!r.flexible&&!r.approximate&&r.kind!=="cancelled"&&r.at>now);
+    for(const e of [...todays,...specials]){
+      const active=liveDay&&!e.flexible&&!e.openEnd&&!e.dayOnly&&e.at<=now&&e.until>now;
+      const box=el("button",null,"slot"+(active?" active":liveDay&&!e.openEnd&&!e.flexible&&!e.approximate&&e.until<=now?" elapsed":""));
+      box.type="button";box.setAttribute("aria-expanded","false");
+      box.onclick=()=>box.setAttribute("aria-expanded",String(box.getAttribute("aria-expanded")!=="true"));
+      const text=el("strong");text.append(el("span",e.title,"label"));
+      const tag=e.openEnd?"종료 미정":({base:"기본",planned:"개별",changed:"변경",cancelled:"취소"})[e.kind];
+      if(tag)text.append(el("em",tag));
+      if(e.kind==="cancelled")box.classList.add("cancelled");
+      else if(active)text.append(el("em","진행 중"));
+      else if(e===upcoming)text.append(el("em","다음"));
+      box.append(el("time",e.kind==="special"?"특이사항":e.flexible?(e.displayTime||"오후 유동"):e.approximate?clock(e.at).slice(0,5)+"경":e.title==="시간 미정"?"미정":e.dayOnly?"종일":e.at<focusDay?"계속":clock(e.at).slice(0,5)),text);hero.append(box)
+    }
+    if(!todayInfo&&(todays.length||specials.length))hero.append(el("p","개인 일정 미조회","subtle"));if(!todays.length&&!specials.length)hero.append(el("p",todayInfo&&!sourceIssue?"표시할 일정이 없습니다.":"이 날짜의 일정은 미조회입니다."));
     const cal=el("section",null,"block month-list"),head=el("div",null,"month-head"),grid=el("div",null,"date-grid");
     function arrow(delta){
       const b=el("button",delta<0?"‹":"›");b.type="button";b.setAttribute("aria-label",delta<0?"이전 달":"다음 달");
@@ -4096,6 +4266,10 @@ function observationState(at,now){
     }
     const h=el("h2",local(first).slice(2,4)+"년 "+Number(local(first).slice(5,7))+"월");h.id="month-heading";h.tabIndex=-1;
     head.append(arrow(-1),h,arrow(1));cal.append(head,grid);
+    function group(e){
+      const tags={holiday:"공휴일",birthday:"생일",anniversary:"기념",memorial:"기일",gathering:"식사",work:"업무",other:"기타",appointment:"약속",familyMedical:"가족·진료",neutral:"미분류",deadline:"기한"};
+      return Object.hasOwn(tags,e.kind)?tags[e.kind]:"미분류"
+    }
     function showDay(day,entries){
       byId("day-popup")?.remove();
       const dlg=el("dialog"),bar=el("div",null,"section-head"),title=el("h2",dateTag(day)+" "+days[weekday(day)]+"요일"),close=el("button","닫기");
@@ -4103,33 +4277,44 @@ function observationState(at,now){
       close.type="button";close.onclick=()=>dlg.close();bar.append(title,close);dlg.append(bar);
       for(const e of entries){
         const item=node(e,"popup-line"),when=t=>(t<day||t>=day+DAY?dateTag(t)+" ":"")+clock(t).slice(0,5);
-        const span=e.title==="시간 미정"?"시간 미정":e.dayOnly?"종일"+(e.until>e.at+DAY?" · "+dateTag(e.at)+" – "+dateTag(e.until-DAY):""):when(e.at)+(e.until>e.at?" – "+when(e.until):"");
-        item.append(el("time",span),el("strong",e.title));dlg.append(item)
+        const span=e.title==="시간 미정"?"시간 미정":e.dayOnly?"종일"+(e.until>e.at+DAY?" · "+dateTag(e.at)+" – "+dateTag(e.until-DAY):""):when(e.at)+(e.openEnd?" · 종료 미정":e.until>e.at?" – "+when(e.until):"");
+        item.append(el("time",span+" · "+group(e)),el("strong",e.title));dlg.append(item)
       }
-      if(!entries.length)dlg.append(el("p",month?.months?.[local(day).slice(0,7)]?"확인된 일정 없음 · Google 조회분":"이 날짜는 미조회"));
-      dlg.onclose=()=>dlg.remove();
+      if(!cached||!month?.months?.[local(day).slice(0,7)])dlg.append(el("p","개인 일정 미조회"));
+      else if(!entries.length)dlg.append(el("p",month?.months?.[local(day).slice(0,7)]?"확인된 일정 없음 · Google 조회분":"이 날짜는 미조회"));
+      const trigger=document.activeElement;
+      dlg.onclose=()=>{dlg.remove();if(trigger?.isConnected)trigger.focus({preventScroll:true})};
+      dlg.addEventListener("keydown",ev=>{if(ev.key==="Escape"){ev.preventDefault();dlg.close()}});
       dlg.onclick=e=>{const r=dlg.getBoundingClientRect();if(e.target===dlg&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dlg.close()};
       document.body.append(dlg);dlg.showModal()
     }
+    const official=new Map((Array.isArray(data?.holidays)?data.holidays:[]).map(h=>[h.date,h.name]));
     for(const day of days)grid.append(el("b",day));
     for(let day=first-weekday(first)*DAY;day<next+(7-weekday(next))%7*DAY;day+=DAY){
       const cell=el("button",null,day===today?"current-date":""),entries=on(day);
+      const holiday=official.get(local(day).slice(0,10));
+      if(holiday){
+        cell.classList.add("official");
+        const match=entries.find(e=>e.dayOnly&&e.at===day&&e.until===day+DAY&&e.title===holiday);
+        if(match)entries[entries.indexOf(match)]={...match,kind:"holiday"};
+        else entries.unshift({at:day,until:day+DAY,dayOnly:true,kind:"holiday",title:holiday})
+      }
       if(day<first||day>=next)cell.classList.add("adjacent");
       cell.type="button";cell.setAttribute("aria-haspopup","dialog");
-      cell.setAttribute("aria-label",dateTag(day)+" "+(entries.map(e=>e.title).join(", ")||"일정 보기"));
+      cell.setAttribute("aria-label",dateTag(day)+" "+(entries.map(e=>group(e)+" "+e.title).join(", ")||"일정 보기"));
       cell.onclick=()=>showDay(day,entries);
       cell.append(el("time",(day<first||day>=next?Number(local(day).slice(5,7))+"/":"")+Number(local(day).slice(8,10))));
-      if(entries.length>1)cell.append(el("small",entries.length>10?"+":"+"+(entries.length-1)));
-      if(entries.length){
-        const e=entries[0],title=e.title.trim(),short=e.brief||title.replaceAll(" ","");
-        const chars=Array.from(short);
-        const label=(typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("ko",{granularity:"grapheme"}).segment(short),r=>r.segment):chars).slice(0,6).join("");
-        cell.title=entries.map(r=>r.title).join(" · ");
-        cell.append(el("span",label,"date-item"+(/생일|생신|기념일/.test(title)?" special":/종료|만기|마감/.test(title)?" deadline":"")));
+      const shown=entries.slice(0,3),more=entries.length-shown.length;
+      if(more)cell.append(el("small","+"+more));
+      if(entries.length)cell.title=entries.map(r=>r.title).join(" · ");
+      for(const e of shown){
+        const chip=el("span",e.title,"date-item");
+        chip.dataset.kind=group(e);chip._full=e.title;
+        cell.append(chip)
       }
       grid.append(cell)
     }
-    if(!bounds)cal.append(el("p","이 달 일정 미조회","subtle"));
+    if(!bounds)cal.append(el("p","개인 일정 미조회","subtle"));
     else if(sourceIssue)cal.append(el("p","월간 일정 갱신 지연","subtle"));
     const memo=el("section",null,"block memo-panel");memo.id="home-notes";
     const bar=el("div",null,"month-head");bar.append(el("h2","메모"),el("small",Number.isFinite(notes.atSource)?"("+local(notes.atSource).slice(5,16).replace(/[-T]/g,".")+" 기준)":"점검 시각 미확인"));bar.firstChild.prepend(glyph("note"));memo.append(bar);
@@ -4147,6 +4332,25 @@ function observationState(at,now){
       memo.append(group)
     }
     home.append(cal,memo);
+    const fit=()=>{
+      for(const chip of grid.querySelectorAll(".date-item")){
+        chip.style.transform="";chip.style.width="100%";chip.textContent=chip._full;
+        const width=chip.clientWidth;if(!width)continue;
+        chip.style.fontSize="12px";
+        if(chip.scrollWidth>width)chip.style.fontSize="11px";
+        if(chip.scrollWidth>width){chip.style.fontSize="10px";chip.textContent=chip._full.replace(/\s+/g,"")}
+        if(chip.scrollWidth>width){
+          const chars=typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter("ko",{granularity:"grapheme"}).segment(chip.textContent),c=>c.segment):Array.from(chip.textContent);
+          while(chars.length>1&&chip.scrollWidth>width/.79){
+            chars.pop();chip.textContent=chars.join("")+"…";
+          }
+          if(chip.scrollWidth>width){
+            const raw=chip.scrollWidth;chip.style.width=raw+"px";chip.style.transform="scaleX("+(width/raw)+")";
+          }
+        }
+      }
+    };
+    grid._fit=fit;fit();
   }
   let connected=false, timer=0, badSource="";
   const approvedLabels=["일정", "기념일", "공휴일", "문화·여가", "이용 종료", "이동 일정", "생활 서비스 예약", "모임·식사", "차량 관리", "이사 준비", "시간 미정", "할 일", "준비할 일", "신청할 일", "확인할 일", "정리할 일", "수령할 일", "제출할 일", "교체할 물품", "수리할 물품", "설치할 항목", "반납할 물품", "포장할 물품", "발송할 항목", "서류 처리", "배송·수령", "생활용품 정리", "디지털 기기 관리", "예약·이용권 확인", "생활용품 구매", "전자기기 구매", "운동용품 구매", "의류·잡화 구매", "생활용품 판매", "전자기기 판매", "운동용품 판매", "의류·잡화 판매"];
@@ -4308,11 +4512,15 @@ function observationState(at,now){
     reports(data,today,now);
     planner(home,events,notes,today,now,data);
   }
+  if(typeof ResizeObserver==="function"){
+    const obs=new ResizeObserver(()=>byId("month-heading")?.parentNode.nextElementSibling?._fit?.());
+    obs.observe(document.documentElement);obs.observe(byId("today-plan")?.parentNode||document.body)
+  }
   for(const event of ["online","offline","pageshow","hashchange"])window.addEventListener(event,paint);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint()});
   window.setInterval(()=>{if(cache&&!document.hidden)paint()},60000);
   paint();
-  const update=(value,message)=>{cache=value;if(!value){lastSuccess=lastTransfer=NaN;lastRange="미확인";infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
+  const update=(value,message)=>{if(value&&parse(value.checkedAt)<parse(cache?.checkedAt))return;cache=value;if(!value){lastSuccess=lastTransfer=NaN;lastRange="미확인";infoBox.hidden=true;badge.setAttribute("aria-expanded","false")}reason=message||"일정 요약 미확인";paint()};
   update.connection=value=>{connected=value===true;if(!connected)cache=null;paint()};
   window.refreshMilestones=paint;
   return update;
