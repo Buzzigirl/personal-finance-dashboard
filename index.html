@@ -4205,13 +4205,18 @@ function setupAgenda(){
     return Date.parse(s.length===10?s+"T00:00:00+09:00":s);
   }
   let cache=null,reason="본인 연결 확인 중";
-  function noteCurrent(at,now){
-    // 05:30 KST starts requiring the 04:30 check for that day.
-    const cutoff=Math.floor((now+12600000)/86400000)*86400000-16200000;
-    return Number.isFinite(at)&&at>=cutoff&&at<=now;
-  }
-// Classify the observation timestamp only. The current summary does not
-// attest that an individual observation belongs to a particular run.
+// A current early observation needs explicit evidence from the owner projection.
+function verifiedDawn(data,at,now){
+  const src=data?.sources?.events,m=data?.month,sent=parse(data?.checkedAt);
+  const slot=Math.floor((now+32400000)/86400000)*86400000-32400000+16200000;
+  return src?.dawnVerified===true&&src.state==="observed"&&m?.source==="google-primary"&&
+    m.revision===3&&m.retained==null&&m.checkedAt===src.checkedAt&&parse(src.checkedAt)===at&&
+    at>=slot-900000&&at<slot&&slot<=sent&&sent<=now;
+}
+function calendarCurrent(data,at,now){
+  const state=observationState(at,now);
+  return state==="current"||verifiedDawn(data,at,now);
+}
 function observationState(at,now){
   if(!Number.isFinite(at)||at>now)return "unknown";
   const midnight=Math.floor((now+32400000)/86400000)*86400000-32400000;
@@ -4586,7 +4591,7 @@ function observationState(at,now){
     const colors=data?.dayKinds;
     const rows=cached?(month.items||[]).map((m,i)=>({title:m.title,openEnd:Array.isArray(data.openEnds)&&data.openEnds.includes(i),kind:Array.isArray(colors)&&colors.length===month.count?colors[i]:null,at:parse(m.start),until:parse(m.endExclusive),dayOnly:m.start?.length===10})).filter(m=>Number.isFinite(m.at)&&m.until>=m.at&&typeof m.title==="string"&&m.title.length>0&&m.title.length<=100):[];
     const todayInfo=cached&&month.months?.[dayInfoKey]?.checkedAt===month.checkedAt;
-    const sourceIssue=calendarInvalid||month?.retained||data?.sources?.events?.state!=="observed"||!noteCurrent(at,now);
+    const sourceIssue=calendarInvalid||month?.retained||data?.sources?.events?.state!=="observed"||!calendarCurrent(data,at,now);
     rows.sort((a,b)=>Number(b.dayOnly)-Number(a.dayOnly)||a.at-b.at);
     const on=d=>rows.filter(e=>e.at<d+DAY&&(e.at>=d||e.until>d));
     const weekday=d=>new Date(d+32400000).getUTCDay();
@@ -4796,9 +4801,9 @@ function observationState(at,now){
       if(src?.state==="failed")issues.push("일정 조회 실패");
       else if(!valid||calendarInvalid)issues.push(rangeIssue||"일정 자료 불일치");
       else{
-        if((m.retained!=null&&m.retained!==false)||src.state!=="observed")issues.push("일정 일부 미확인");
+        const state=verifiedDawn(cache,at,now)?"current":observationState(at,now);
+        if(state!=="unlinked"&&state!=="grace"&&((m.retained!=null&&m.retained!==false)||src.state!=="observed"))issues.push("일정 일부 미확인");
         if(at<lastSuccess)issues.push("이전 일정 재수신");
-        const state=observationState(at,now);
         if(state==="grace")issues.push(graceLabel);
         else if(state==="unlinked")issues.push("조기 조회 회차 미확인");
         else if(state!=="current")issues.push("새벽 일정 갱신 지연");
@@ -4813,7 +4818,7 @@ function observationState(at,now){
     badge.dataset.state=ok?"online":pending?"pending":"error";
     badge.querySelector("b").textContent=ok||pending?clock(now):Number.isFinite(lastSuccess)?clock(lastSuccess):"—";
     const fmt=x=>Number.isFinite(x)?local(x).slice(0,19).replace("T"," "):"미확인";
-    const early=valid&&!calendarInvalid&&["unlinked","grace"].includes(observationState(at,now));
+    const early=valid&&!calendarInvalid&&!verifiedDawn(cache,at,now)&&["unlinked","grace"].includes(observationState(at,now));
     const message=[why,"Google 마지막 정상 확인  "+fmt(lastSuccess),"정상 조회 범위  "+lastRange,
       early&&src.state==="observed"&&!m?.retained?"회차 미확인 관측  "+fmt(at):"","최근 요약 송신  "+fmt(lastTransfer),
       ok?"":early?"원천 확인 시각과 예약 결과를 따로 표시합니다.":!connected||!navigator.onLine||cache?.offline?"연결 상태를 확인하세요.":"다음 갱신 때 다시 확인하세요."].filter(Boolean).join("\n");
@@ -4841,7 +4846,7 @@ function observationState(at,now){
     const parts={};
     for(const [name,key] of [["events","start"],["jobs","nextAt"]]){
       const meta=data?.sources?.[name],atSource=parse(meta?.checkedAt);
-      const stale=data&&(meta?.state==="stale"||(name!=="jobs"?!noteCurrent(atSource,now):now-atSource>480000));
+      const stale=data&&(meta?.state==="stale"||(name!=="jobs"?!calendarCurrent(data,atSource,now):now-atSource>480000));
       const issue=stale?"갱신 지연":meta?.state==="failed"?"갱신 실패":meta?.state==="partial"?"일부 미확인":meta&&meta.state!=="observed"?"미확인":"";
       const lastNotes=stale&&["observed","partial"].includes(meta?.state)&&Number.isFinite(atSource);
       const raw=issue&&issue!=="일부 미확인"&&!lastNotes?null:(data?.[name]??(data?.counts?.[name]===0?[]:null));
