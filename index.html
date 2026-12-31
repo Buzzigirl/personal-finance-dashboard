@@ -421,7 +421,7 @@ body input:not([type=checkbox]),body select,body textarea,.entry-editor :is(inpu
 #insurance-section>.update-body{display:block}
 #stock-section h3:not(:first-child){margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 #agenda-inbox,#agenda-mail,#gmail-home .gmail-header,#gmail-home .gmail-feedback,#gmail-home details,#gmail-home .gmail-tools>button:not(#mail-persist),#gmail-home #gmail-contents,#gmail-home #mail-private,.gmail-import,#agenda-list{display:none!important}
-#gmail-home:has(#mail-persist[hidden]){display:none}
+#gmail-home:has(#mail-persist[hidden]):has(#owner-retry[hidden]){display:none}
 @media(min-width:780px){.planner .memo-panel{grid-row:1/span 2}.date-grid>div{min-height:66px}}
 .family-summary{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 .family-summary>div{border-radius:8px;background:var(--blue-soft);padding:9px;display:grid;gap:4px}
@@ -1111,6 +1111,8 @@ SOFTWARE.
             <span id="gmail-count" class="gmail-count" aria-live="polite"></span>
             <button id="gmail-refresh" type="button" hidden>새로고침</button>
           </div>
+          <p class="subtle" role="status" id="owner-state" hidden></p>
+          <button type="button" id="owner-retry" hidden>연결 다시 시도</button>
           <p id="gmail-connection" class="gmail-feedback" role="status"></p>
           <div class="gmail-tools">
             <button id="mail-persist" type="button" hidden>이 기기에서 연결 유지</button>
@@ -4929,10 +4931,42 @@ const updateAgenda=setupAgenda();
   const list=document.getElementById("mail-private-list");
   const direct=document.getElementById("gmail-connect");
   let stop,epoch=0,previous;
+  const retry=document.getElementById("owner-retry"),notice=document.getElementById("owner-state");
+  let timer,slow,attempts=0,recover,autoRetry=false,paused=false;
+  function clearRetry(){
+    clearTimeout(timer);clearTimeout(slow);recover=null;
+    retry.hidden=notice.hidden=true;notice.textContent="";
+  }
+  function offer(message,action,automatic=false){
+    clearRetry();
+    recover=action;autoRetry=automatic;notice.textContent=message;
+    notice.hidden=retry.hidden=false;
+    retry.disabled=!navigator.onLine;
+    if(automatic&&attempts<2&&navigator.onLine&&!document.hidden&&!paused)
+      timer=setTimeout(()=>resumeRetry(false),attempts?6000:2000);
+  }
+  function resumeRetry(manual){
+    if(!recover||paused||!navigator.onLine||document.hidden)return;
+    retry.disabled=false;
+    if(!manual&&(!autoRetry||attempts>=2))return;
+    const run=recover;
+    if(manual)attempts=0;else attempts++;
+    clearRetry();run();
+  }
+  retry.onclick=()=>resumeRetry(true);
+  const reload=()=>location.reload();
+  const wake=()=>resumeRetry(false);
+  window.addEventListener("online",wake);
+  document.addEventListener("visibilitychange",wake);
+  function loading(){
+    clearTimeout(slow);
+    slow=setTimeout(()=>offer("연결 확인이 지연되고 있습니다.",reload),15000);
+  }
+  loading();
   // A token refresh for the same owner must not let an older response reopen a question.
   const stamps=new Map();
   function reset(message,all){
-    ++epoch;
+    clearRetry();++epoch;
     if(all)stamps.clear();
     lockFinance(!all&&message==="본인 계정 확인 중");
     stop?.();stop=null;window.ownerBrief?.(null);updateAgenda.connection(false);
@@ -5001,22 +5035,43 @@ const updateAgenda=setupAgenda();
       {credentials:"omit",referrerPolicy:"no-referrer"}).then(r=>r.json())
       .then(project=>project.authorizedDomains?.includes(location.hostname)).catch(()=>false);
     async function change(user){
+      if(paused)return;
       connectionPhase=user?"restoring":"absent";
       reset(user?"본인 계정 확인 중":"본인 연결 필요",previous!==undefined&&previous!==user?.uid);
       previous=user?.uid??null;
       const generation=epoch;
       const current=()=>generation===epoch&&auth.currentUser?.uid===user?.uid;
       button.hidden=true;
-      if(!user)providerReady.then(ok=>{if(current())button.hidden=!ok});
+
       document.getElementById("disconnect-info").hidden=!user;button.textContent=user?"이 브라우저 연결 해제":"이 기기에서 연결 유지";
-      if(!user)return;
+      if(!user){
+        attempts=0;loading();
+        providerReady.then(ok=>{
+          if(!current())return;
+          clearRetry();button.hidden=!ok;
+          if(!ok)offer("연결 서비스를 확인할 수 없습니다.",reload);
+        });
+        return;
+      }
+      loading();
+      const interrupted=()=>{
+        if(!current())return;
+        connectionPhase="offline";button.hidden=true;
+        reset("연결 일시 중단",false);
+        const same=epoch;
+        offer("연결이 지연됩니다. 기존 연결로 다시 시도할 수 있습니다.",()=>{
+          if(same===epoch&&auth.currentUser===user)change(user);
+        },true);
+      };
+      const transient=e=>["auth/network-request-failed","auth/timeout","unavailable","NETWORK_ERROR","DISCONNECTED"].includes(e?.code);
       const deny=()=>{if(current()){connectionPhase="invalid";button.hidden=false;reset("본인 연결 확인 실패",true);show("소유자 계정과 연결 상태를 확인해 주세요.");}};
       try{
         if(!await window.isDashboardOwner(user)){deny();return}
         if(!current())return;
         const until=Date.parse((await user.getIdTokenResult()).expirationTime);
         if(!current())return;
-        if(!Number.isFinite(until)||until<=Date.now()){deny();return}
+        if(!Number.isFinite(until)){deny();return}
+        if(until<=Date.now()){interrupted();return}
         const deadline=setTimeout(()=>{if(current()){lockFinance();updateAgenda(null);if(navigator.onLine)change(auth.currentUser);else connection(false)}},until-Date.now());
         const refreshTimer=setTimeout(()=>{if(current()&&navigator.onLine)user.getIdToken().catch(()=>{})},Math.max(1000,until-Date.now()-55000));
         show("맥 Mail 연결 중");
@@ -5065,10 +5120,11 @@ const updateAgenda=setupAgenda();
         const connection=active=>{
           if(!current())return;
           const seq=++sequence;unsubscribe?.();unsubscribe=null;
-          if(active)connectionPhase="verified";
+          if(active){connectionPhase="verified";clearRetry();loading();}
           lockFinance(true);clearAccount();
           live=active&&navigator.onLine&&Date.now()<until;updateAgenda.connection(live);
           if(!live){
+            offer("네트워크 연결을 기다리고 있습니다.",()=>{if(current())change(user)});
             list.replaceChildren();status.textContent="연결 확인 중";document.getElementById("agenda-mail").replaceChildren();return;
           }
           const valid=()=>current()&&live&&seq===sequence&&navigator.onLine&&Date.now()<until;
@@ -5082,30 +5138,46 @@ const updateAgenda=setupAgenda();
                 if(!valid()||turn!==version)return;
                 if(ref?.version!==1)throw Error();
                 openFinance(valid,JSON.parse(ref.payload));
-              }catch{if(valid()&&turn===version){lockFinance();show("금융 기준자료 확인 대기")}}
+              }catch(error){
+                if(!valid()||turn!==version)return;
+                if(transient(error)){interrupted();return}
+                lockFinance();show("금융 기준자료 확인 대기");
+                offer("기준자료 확인이 필요합니다.",()=>{if(current())change(user)});
+              }
             }
             if(!valid()||turn!==version)return;
+            if(financeAllowed()){clearRetry();attempts=0}
             button.hidden=false;
             if(!offAccount)watchAccount();
             render(snapshot,valid,receive);
-          },()=>{if(seq===sequence)deny()});
+          },error=>{if(seq===sequence)(transient(error)?interrupted:deny)()});
         };
         let dbOnline=false;
-        const lose=()=>connection(false),resume=()=>{if(!current())return;if(Date.now()>=until){change(auth.currentUser);return}connection(dbOnline)};
+        const lose=()=>connection(false),resume=()=>{
+          if(!current()||document.hidden||!navigator.onLine)return;
+          if(Date.now()>=until){change(auth.currentUser);return}
+          if(!live&&dbOnline)connection(true);
+        };
         const offConnection=dbSdk.onValue(dbSdk.ref(db,".info/connected"),s=>{
           dbOnline=s.val()===true;connection(dbOnline);
         },()=>{dbOnline=false;connection(false)});
         window.addEventListener("offline",lose);
         window.addEventListener("online",resume);
+        document.addEventListener("visibilitychange",resume);
         const dispose=()=>{
           window.removeEventListener("offline",lose);
           window.removeEventListener("online",resume);
+          document.removeEventListener("visibilitychange",resume);
           clearTimeout(deadline);clearTimeout(refreshTimer);++sequence;live=false;clearAccount();unsubscribe?.();offConnection();
         };
         if(current())stop=dispose;else dispose();
-      }catch{deny()}
+      }catch(error){if(transient(error))interrupted();else deny()}
     }
-    authSdk.onIdTokenChanged(auth,change,()=>reset("인증 확인 실패",true));
+    authSdk.onIdTokenChanged(auth,change,()=>{
+      connectionPhase="invalid";button.hidden=true;
+      reset("인증 확인 실패",true);
+      offer("인증 상태를 확인할 수 없습니다.",reload);
+    });
     button.onclick=async()=>{
       button.disabled=true;
       const signingOut=!!auth.currentUser;
@@ -5115,11 +5187,14 @@ const updateAgenda=setupAgenda();
       }catch{show(signingOut?"전체 해제 실패 · 다시 시도해 주세요.":"Google 연결을 완료하지 못했습니다. Gmail 직접 연결을 이용할 수 있습니다.");}
       finally{button.disabled=false;}
     };
-    window.addEventListener("pagehide",()=>reset("본인 연결 확인 중",false));
-    window.addEventListener("pageshow",e=>{if(e.persisted)change(auth.currentUser)});
+    window.addEventListener("pagehide",()=>{paused=true;reset("본인 연결 확인 중",false)});
+    window.addEventListener("pageshow",e=>{paused=false;if(e.persisted)change(auth.currentUser)});
     const hideWhenDirect=()=>{panel.hidden=!direct.hidden?(!auth.currentUser&&!status.textContent):true;};
     new MutationObserver(hideWhenDirect).observe(direct,{attributes:true,attributeFilter:["hidden"]});
-  }catch{connectionPhase="offline";button.hidden=true;updateAgenda(null,"개인 연결 미확인");}
+  }catch{
+    connectionPhase="offline";button.hidden=true;reset("개인 연결 미확인",false);
+    offer("연결 모듈을 불러오지 못했습니다. 온라인에서 다시 시도하세요.",reload);
+  }
 })();
 </script>
 </body>
