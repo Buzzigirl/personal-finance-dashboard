@@ -2640,10 +2640,18 @@ SOFTWARE.
           var usageMonth=row.previousMonth?(currentMonth===1?12:currentMonth-1):currentMonth;
           var month=usageMonth+"월 "+(row.previousMonth?"사용분":""),paymentDate=state.date;
           var li=make("li",checked?"":"pending-row"); var input=document.createElement("input"); input.type="checkbox"; input.checked=checked; input.disabled=true;
-          var text=make("span"); text.append(document.createTextNode((state.item?.detail||row.label)+" "),make("em","", "["+month.trim()+"]"));
+          const plan=row.recurring===true&&row.variableAmount===true;
+          const evidence=plan&&checked&&row.statementUse&&validDay(row.statementUse)&&row.statementUse.slice(0,7)===checkMonth&&
+            state.item.statementCycle===cycle&&state.item.fxConfirmed===true&&state.item.fxCurrency===row.currency&&
+            Number(state.item.fxOriginal)===row.lastForeign&&state.amount===row.lastBilled;
+          var text=make("span"); text.append(document.createTextNode((plan?row.label:(state.item?.detail||row.label))+" "),make("em","", "["+month.trim()+"]"));
           var value=state.item?transactionMoney(state.item):make("div","row-money");
           if(!state.item) value.append(make("strong","",state.amount===null?(row.expectedAmount||"금액 미확정"):won(state.amount)));
-          value.append(make("small","",checked?"결제일 "+paymentDate:"결제예상일 "+paymentDate));
+          if(plan){
+            const next=shiftMonth(checkMonth,1).slice(5)+"."+row.day;
+            text.append(make("small","summary-note",checked?(evidence?"명세 이용일 "+row.statementUse.slice(5).replace("-",".")+" · "+row.currency+" "+row.lastForeign.toFixed(2)+" · ":"")+"다음 "+next+" 전후 예상":"결제일 미확정"));
+            value.append(make("small","",checked?"장부일 "+paymentDate:paymentDate+" 전후 예상"));
+          }else value.append(make("small","",checked?"결제일 "+paymentDate:"결제예상일 "+paymentDate));
           li.append(input,text,value);
           appendEditButton(li,state.item);
           checks.append(li);
