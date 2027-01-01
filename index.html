@@ -1434,12 +1434,27 @@ SOFTWARE.
       }
       return items.filter(item=>itemCycle(item)===cycle);
     }
+    function periodCutoff(id){
+      if(id==="shinhan")return 26;
+      return ["naver","hyundai_mine","hyundai_mom"].includes(id)?28:null;
+    }
+    function cycleGuide(id,cycle,items){
+      if(id==="samsung")return billingPeriod(id,cycle)+" · 개인 결제일·이용기간·출금일 미확인";
+      if(!periodCutoff(id))return billingPeriod(id,cycle);
+      const fixed=items.filter(r=>r.statementCycle===cycle).length;
+      const weekend=[0,6].includes(new Date(cycle+"T00:00:00Z").getUTCDay());
+      const closing=id==="shinhan"?"장부 기준 · 명세서별 기간 확인":"명세 기준 전월 29일 전후 · 마감 후 접수분은 다음 회차";
+      return "예상 "+billingPeriod(id,cycle)+" · "+closing+" · 지정 결제일 "+cycle+
+        (weekend?" (주말)":"")+" · 휴일에는 다음 영업일 출금 예정 · 실제 출금 별도 확인"+
+        (fixed?" · 명세서 회차 우선 적용 "+fixed+"건":"");
+    }
     function billingPeriod(cardId,cycle){
       if(cardId==="living") return detailsRef.field0;
       if(cardId==="kbank") return "해지 전 교통비와 환급 기록 · 명세서 전월 출금 기준";
       if(cardId==="tossbank") return "토스뱅크 계좌와 연결된 교통비·용돈 내역";
       if(cardId==="samsung") return "테슬라 할부 · 명세서 결제월 기준";
-      var month=cycle.slice(0,7), cutoff=cardId==="shinhan"?26:28;
+      var month=cycle.slice(0,7), cutoff=periodCutoff(cardId);
+      if(!cutoff)return "이용기간 미확인";
       const first=new Date(shiftMonth(month,-2)+"-"+cutoff+"T00:00:00Z");
       first.setUTCDate(first.getUTCDate()+1);
       return "이용기간 "+first.toISOString().slice(0,10)+" ~ "+shiftMonth(month,-1)+"-"+cutoff;
@@ -2576,6 +2591,7 @@ SOFTWARE.
         money.append(make("small","","환급 예정 · "+item.paymentDate.slice(5).replace("-",".")));
       }
       li.append(make("time","",item.date||""),make("span","",item.detail||item.merchant||"확인 필요"),money);
+      if(periodCutoff(item.cardId)&&item.statementCycle===activeCycle)li.children[1].append(make("small","summary-note","명세서 회차 적용"));
       if(item.cardId==="tossbank"&&["cashback","scheduled_debit"].includes(item.recordType))li.children[1].append(make("small","summary-note",item.recordType==="cashback"?"환급":"교통"));
       appendEditButton(li,item);
       return li;
@@ -2583,7 +2599,7 @@ SOFTWARE.
     function detailsFor(card,cycle=activeCycle){
       var wrap=make("div","detail");
       var items=billingItems(card.id,cycle).filter(item=>foreignPending(item)||billedAmount(item)!==0);
-      if(card.id!=="tossbank"&&card.id!=="living")wrap.append(make("p","detail-title",["naver","hyundai_mom","hyundai_mine","shinhan"].includes(card.id)?"장부 분류 기준 · "+billingPeriod(card.id,cycle)+" · 실제 명세 기간 별도 확인":billingPeriod(card.id,cycle)));
+      if(card.id!=="tossbank"&&card.id!=="living")wrap.append(make("p","detail-title",cycleGuide(card.id,cycle,items)));
       if(card.id==="hyundai_mom"){
         const bill=familyStatement(cycle),month=shiftMonth(cycle.slice(0,7),-1);
         if(bill){
@@ -2709,7 +2725,7 @@ SOFTWARE.
         if(view){
           summary.classList.add("bill-summary");
           const mom=card.id==="hyundai_mom",mm=card.id==="hyundai_mine",installment=card.id==="samsung";
-          const period=installment?activeCycle.slice(2,7).replace("-",".")+" 청구 · 할부":billingPeriod(card.id,activeCycle).replace("이용기간 ","이용 ").replace(/\d{4}-(\d\d)-(\d\d)/g,"$1.$2").replace(" ~ ","–");
+          const period=installment?activeCycle.slice(2,7).replace("-",".")+" 청구 · 할부":billingPeriod(card.id,activeCycle).replace("이용기간 ","예상 ").replace(/\d{4}-(\d\d)-(\d\d)/g,"$1.$2").replace(" ~ ","–");
           name.querySelector("small").textContent=period;
           if(mm)note=note.split("·").filter(v=>!v.includes("10일")).join("·").trim();
           if(note)detail.prepend(make("p","detail-title",note));
