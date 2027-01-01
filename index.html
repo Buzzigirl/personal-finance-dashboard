@@ -5201,9 +5201,10 @@ const updateAgenda=setupAgenda();
       }
       receive(management,assets,persistent);
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
-      const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
-      const stale=Date.now()-feed.checkedAt>900000;
-      show((stale?"갱신 지연 · ":"맥 Mail · ")+new Date(feed.checkedAt).toLocaleString("ko-KR")+
+      const byEvent=feed.mode==="event";
+      const entries=Object.entries(feed.items||{}).filter(([,item])=>!byEvent||item.at>=Date.now()-30*86400000).sort((a,b)=>b[1].at-a[1].at);
+      const stale=!byEvent&&Date.now()-feed.checkedAt>900000;
+      show((byEvent?"최근 수신 처리 · ":stale?"갱신 지연 · ":"맥 Mail · ")+new Date(feed.checkedAt).toLocaleString("ko-KR")+
         (entries.length?"":" · 확인할 메일 없음"));
       for(const [id,item] of entries){
         const row=document.createElement("article");
