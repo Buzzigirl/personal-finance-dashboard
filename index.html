@@ -234,7 +234,7 @@
     @media (max-width:390px) { .header { gap:6px; padding-left:8px; padding-right:8px; flex-wrap:wrap; } .header h1 { font-size:1rem; } .cycle-nav { gap:2px; } .header-sync { margin-left:auto; } }
     [data-view][hidden] { display:none; }
     [data-view], #review-section, #card-list, #stock-section, .update-box[id] { scroll-margin-top:90px; }
-    .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
+    .bottom-nav { position:fixed; z-index:25; bottom:0; left:50%; transform:translateX(-50%); width:min(100%,700px); display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px; padding:4px 8px calc(4px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--surface); box-shadow:0 -4px 16px rgba(38,63,96,.08); }
     .bottom-nav a { display:grid; place-items:center; min-height:44px; border-radius:8px; color:#435877; font-size:.78rem; font-weight:700; text-decoration:none; white-space:nowrap; }
     .bottom-nav a[aria-current="page"] { color:var(--blue); background:var(--blue-soft); }
     .home-section { margin-top:12px; }
@@ -913,6 +913,21 @@ main{padding:2px 12px calc(110px + env(safe-area-inset-bottom))}
 .month-list .date-grid>button.official:not(.current-date) time,.month-list .date-grid>button:nth-child(7n+1):not(.current-date) time{color:#bd2445}
 .month-list .date-grid>button.official.current-date time{background:#bd2445}
 .month-list .date-grid .date-item[data-kind=공휴일]{background:#ffe4e6;color:#a31833}
+
+#system{padding:4px 0 24px}
+#system .sys-note{font-size:.82rem;line-height:1.6;color:var(--muted);margin:8px 1px 16px}
+#system .sys-title{font-size:1rem;margin:19px 2px 10px}
+.sys-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:10px}
+.sys-item{border:1px solid var(--line);border-radius:16px;background:#fff;padding:15px;min-width:0}
+.sys-head,.sys-row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.sys-head{margin-bottom:12px}.sys-head h3{font-size:.96rem;margin:0}
+.sys-row{font-size:.82rem;line-height:1.9;color:var(--muted);flex-wrap:wrap}
+.sys-row b{color:#243650;font-variant-numeric:tabular-nums;font-weight:600}
+.sys-item small{display:block;color:var(--muted);margin:4px 0}
+.sys-item strong{color:var(--red)}.sys-badge{font-size:.77rem;font-weight:700;padding:4px 9px;border-radius:20px;background:#eef2f7;color:#445774}
+.sys-badge[data-level=ok],.sys-badge[data-level=empty]{color:#08704c;background:#e2f7ee}
+.sys-badge:is([data-level=urgent],[data-level=failed],[data-level=stale],[data-level=delayed]){background:#fff0eb;color:#aa331d}
+@media(max-width:380px){.bottom-nav a[data-nav]{font-size:clamp(10px,3.1vw,11px);letter-spacing:-.06em}}
 </style>
 <style>
 #sync-info{white-space:pre-line;line-height:1.6;max-width:min(90vw,24rem);overflow-wrap:anywhere}
@@ -1171,6 +1186,7 @@ SOFTWARE.
         </details>
 
       </div>
+      <section data-view="system" id="system" hidden><div id="system-content"><p class="sys-note">본인 연결 확인 중</p></div></section>
     </main>
     <nav class="bottom-nav" aria-label="대시보드 메뉴">
       <a href="#home" data-nav="home" aria-current="page"><svg aria-hidden="true" class="glyph"><use href="#ic-home"></use></svg>홈</a>
@@ -1178,6 +1194,7 @@ SOFTWARE.
       <a href="#insurance-section" data-nav="insurance"><svg aria-hidden="true" class="glyph"><use href="#ic-insurance"></use></svg>보험</a>
       <a href="#loan-section" data-nav="loans"><svg aria-hidden="true" class="glyph"><use href="#ic-loans"></use></svg>대출·저축</a>
       <a href="#agenda" data-nav="agenda"><svg aria-hidden="true" class="glyph"><use href="#ic-agenda"></use></svg>보고·예약</a>
+      <a href="#system" data-nav="system"><svg aria-hidden="true" class="glyph" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M4 12h4l2-5 4 10 2-5h4"/></svg>시스템</a>
     </nav>
     <dialog class="entry-editor" id="manual-editor" aria-labelledby="manual-title">
       <form autocomplete="off">
@@ -2371,6 +2388,7 @@ SOFTWARE.
     const tabPosition=new Map();
     let activeView="",navigationId=0;
     function lockFinance(waiting=false){
+      window.clearSystemPanel?.();
       tabPosition.clear();navigationId++; recentOpen=false;
       document.getElementById("recent-toggle").hidden=true;
       document.getElementById("recent-toggle").onclick=null;
@@ -2983,7 +3001,7 @@ SOFTWARE.
         if(link.dataset.nav===view) link.setAttribute("aria-current","page");
         else link.removeAttribute("aria-current");
       });
-      document.getElementById("view-title").textContent=({home:"홈",assets:"자산",insurance:"보험",loans:"대출·저축",agenda:"보고·예약"})[view];
+      document.getElementById("view-title").textContent=({home:"홈",assets:"자산",insurance:"보험",loans:"대출·저축",agenda:"보고·예약",system:"시스템"})[view];if(view==="system")window.refreshSystemPanel?.();
       if(view==="loans"&&own&&brief)showMode(target?.closest("#equity-section")?2:target?.closest("#savings-section,#stock-section")?1:0);
       var disclosure=target?.closest("details");
       if(disclosure) disclosure.open=true;
@@ -4970,6 +4988,7 @@ function observationState(at,now){
   badge.onclick=()=>{infoBox.hidden=!infoBox.hidden;badge.setAttribute("aria-expanded",String(!infoBox.hidden))};
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!infoBox.hidden){badge.click();badge.focus({preventScroll:true})}});
   function tick(){
+    window.refreshSystemPanel?.();
     if(paintDay!==undefined&&Date.now()>=Math.min(paintDay+DAY,reportBoundary)){paint();return}
     const now=Date.now(),src=cache?.sources?.events,at=parse(src?.checkedAt),transfer=parse(cache?.checkedAt);
     const m=cache?.month,valid=Number.isFinite(at)&&at<=now&&src.checkedAt.length>10;
@@ -5150,6 +5169,91 @@ const updateAgenda=setupAgenda();
   const wake=()=>resumeRetry(false);
   window.addEventListener("online",wake);
   document.addEventListener("visibilitychange",wake);
+  const automationPanel=(()=>{
+    const area=document.getElementById("system-content");
+    const definitions={mail:"일반 메일",statement:"카드 명세서",finance:"금융 알림 파일",assets:"자산",management:"관리",calendar:"일정"};
+    const labels={unknown:"미확인",urgent:"즉시 확인",failed:"실패",delayed:"처리 지연",stale:"갱신 지연",partial:"일부 확인",waiting:"처리 대기",ok:"정상",empty:"수신 대기"};
+    const date=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+    const fmt=t=>t?date.format(t):"미확인";
+    const duration=ms=>!Number.isSafeInteger(ms)?"미확인":Math.floor(ms/60000)+"분 "+Math.floor(ms/1000%60)+"초";
+    const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
+    const time=v=>{const t=typeof v==="string"?Date.parse(v):v;return Number.isSafeInteger(t)&&t>0&&t<=Date.now()+1000?t:0};
+    const count=n=>Number.isSafeInteger(n)&&n>=0?n+"건":"미확인";
+    let state=null,lastDraw="";
+    function verdict(k,r,now){
+ if(!r)return 'unknown'
+ if(r.integrity)return 'urgent'
+ if(r.unknown)return 'unknown'
+ if(r.failed>0)return 'failed'
+ if(r.pending>0&&r.oldest&&now-r.oldest>=600000)return 'delayed'
+ if(!['mail','statement'].includes(k)){
+ if(!r.last)return 'unknown'
+ if(now-r.last>=600000)return 'stale'
+ }
+ if(r.partial)return 'partial'
+ if(r.pending)return 'waiting'
+ return r.last?'ok':'empty'
+}
+
+    function simple(v){
+      const src=v.management?.sources,at=time(v.management?.checkedAt),origin=time(src?.events?.checkedAt);
+      const mail=time(v.feed?.checkedAt),statement=time(v.statementAudit?.checkedAt);
+      return {mail:{last:mail,unknown:true},statement:{last:statement,unknown:true},finance:{unknown:true},
+        assets:{last:time(v.assetBrief?.checkedAt)},management:{last:at,partial:src?.jobs?.state!=="observed",failed:src?.jobs?.state==="failed"?1:undefined},
+        calendar:{last:at,partial:src?.events?.state!=="observed"||!origin,origin,failed:src?.events?.state==="failed"?1:undefined}};
+    }
+    function accept(v){
+      const h=v?.automationHealth;
+      const stamp=time(h?.checkedAt);
+      if(state?.stamp&&stamp&&stamp<state.stamp)return;
+      const full=h?.version===1&&stamp&&Object.keys(definitions).every(k=>{
+        const r=h.rows?.[k];return r&&(r.unknown===true||[r.pending,r.failed,r.oldest,r.last].every(n=>Number.isSafeInteger(n)&&n>=0)&&(!r.last||time(r.last))&&(!r.pending||time(r.oldest)));
+      });
+      state={stamp:full?stamp:0,rows:full?h.rows:simple(v)};
+      lastDraw="";draw();
+    }
+    function draw(){
+      if(!state||!financeAllowed()||area.closest("[data-view]").hidden)return;
+      const now=Date.now(),{stamp,rows}=state;
+      const signature=Math.floor(now/1000);
+      if(lastDraw===signature)return;lastDraw=signature;
+      const content=document.createDocumentFragment();
+      const stale=stamp&&now-stamp>=600000;
+      content.append(el("p",stamp?"상태 집계  "+fmt(stamp)+(stale?" · 갱신 지연":""):"기존 서버 자료 기준 · 대기열과 금융 파일 상태는 연결 전입니다.","sys-note"));
+      for(const [title,keys] of [["메일 수신",["mail","statement"]],["5분 주기",["finance","assets","management","calendar"]]]){
+        content.append(el("h2",title,"sys-title"));
+        const grid=el("div","","sys-grid");
+        for(const k of keys){
+          const r=rows[k],event=k==="mail"||k==="statement";
+          const item=el("article","","sys-item"),head=el("div","","sys-head");
+          let code=verdict(k,r,now);
+          if(stale&&["ok","empty","waiting"].includes(code))code="unknown";
+          const badge=el("span",labels[code],"sys-badge");badge.dataset.level=code;
+          head.append(el("h3",definitions[k]),badge);item.append(head);
+          const add=(label,value)=>{const line=el("div","","sys-row");line.append(el("span",label),el("b",value));item.append(line)};
+          add(!stamp&&event?(k==="mail"?"최근 처리":"최근 대조"):k==="calendar"?"최근 갱신":"마지막 정상",fmt(time(r.last)));
+          if(event){
+            add(r.source==="received"?"수신 → 처리":"접수 → 처리",duration(r.delay));
+            if(r.excluded===true)item.append(el("small","표시 제외로 정상 처리"));
+          }
+          if(k==="finance")add("마지막 처리 표식",fmt(time(r.receipt)));
+          if(k==="calendar")add("원본 조회",fmt(time(r.origin)));
+          if(k==="management"&&r.partial)item.append(el("small","예약 자료 일부 미확인"));
+          if(k==="mail"&&r.requests)add("읽음 요청 미확인",count(r.requests));
+          if(r.held)add("검토 보류",count(r.held));
+          add("대기 / 실패",r.incomplete?"일부 미확인":count(r.pending)+" / "+count(r.failed));
+          if(r.pending&&time(r.oldest))add("가장 오래된 대기",duration(Math.max(0,now-r.oldest)));
+          if(code==="urgent")item.append(el("strong","금융 자료 무결성 확인 필요"));
+          grid.append(item);
+        }
+        content.append(grid);
+      }
+      content.append(el("p","메일은 새로 도착한 건만 처리합니다. 대기가 10분 이상이면 지연으로 표시합니다. 주기 작업은 두 주기 동안 정상 갱신이 없을 때 확인이 필요합니다. 시각은 한국 기준입니다.","sys-note"));
+      area.replaceChildren(content);
+    }
+    return {accept,draw,clear(){state=null;lastDraw="";area.replaceChildren(el("p","본인 연결 확인 중","sys-note"))}};
+  })();
+  window.refreshSystemPanel=automationPanel.draw;window.clearSystemPanel=automationPanel.clear;
   function loading(){
     clearTimeout(slow);
     slow=setTimeout(()=>offer("연결 확인이 지연되고 있습니다.",reload),15000);
@@ -5200,6 +5304,7 @@ const updateAgenda=setupAgenda();
         else if(assets)assets={...assets,statementAudit:valid?a:{delayed:true}};
       }
       receive(management,assets,persistent);
+      if(current()&&financeAllowed())automationPanel.accept(snapshot.val()||{});
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
       const byEvent=feed.mode==="event";
       const entries=Object.entries(feed.items||{}).filter(([,item])=>!byEvent||item.at>=Date.now()-30*86400000).sort((a,b)=>b[1].at-a[1].at);
