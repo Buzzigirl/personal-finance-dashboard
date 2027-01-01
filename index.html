@@ -1963,7 +1963,7 @@ SOFTWARE.
       document.getElementById("next-cycle").disabled=activeCycle>=bounds.last;
       document.getElementById("offline-note").classList.toggle("show",syncState==="offline"||syncState==="error");
     }
-    let brief=null,accounts=null,profileTimer,member=0;
+    let statementHistory=null,brief=null,accounts=null,profileTimer,member=0;
     const money=n=>Number.isFinite(n)?won(n):"미확인";
     function accountLine(account){
       const b=account?.balance;
@@ -2385,7 +2385,7 @@ SOFTWARE.
       firebaseReady=false;syncState="connecting";
       records={transactions:{},updates:{},messages:{},statementChecks:{}};
       editingEntry=editOriginal=selectedItem=null;
-      clearTimeout(profileTimer);brief=accounts=null;member=0;showMode(0);
+      clearTimeout(profileTimer);statementHistory=brief=accounts=null;member=0;showMode(0);
       viewedCycle=null;activeCycle=BILLING_CYCLE;
       const panel=document.getElementById("asset-section");
       panel.removeAttribute("data-owner");
@@ -2605,11 +2605,12 @@ SOFTWARE.
     function detailsFor(card,cycle=activeCycle){
       var wrap=make("div","detail");
       var items=billingItems(card.id,cycle).filter(item=>foreignPending(item)||billedAmount(item)!==0);
-      const evidence=brief?.statementAudit?.checks?.[card.id+"-"+cycle];
+      const evidence=(statementHistory||brief?.statementAudit)?.checks?.[card.id+"-"+cycle];
       if(evidence){
         const changed=evidence.comparedAmount!==cardPaymentDue(card,cycle);
         const line=make("p","detail-title",changed?"명세서 금액 재확인 필요 · 실제 출금 별도 확인":auditLabel(evidence));
         if(!statementChecks().some(x=>x.cardId===card.id&&x.cycle===cycle))line.prepend(statementBadge({status:changed||evidence.review?"review":"detail_match"}));
+        if(statementHistory)line.append(document.createTextNode(" · 명세 대조 "+SEOUL_DATE.format(new Date(evidence.checkedAt))));
         wrap.append(line);
       }
       if(card.id!=="tossbank"&&card.id!=="living")wrap.append(make("p","detail-title",cycleGuide(card.id,cycle,items)));
@@ -4478,15 +4479,19 @@ function observationState(at,now){
       if(ask(assetKey,r.question,r.key?.startsWith("stock-")||r.key==="saving"?hint:"본인 확인 후에만 반영합니다.",r.key==="saving"?"저축":r.key?.startsWith("stock-")?"주식":"자산",r.number))assetCount++;
     }
 
-    const audit=brief?.statementAudit;
+    const audit=financeAllowed()?(statementHistory||brief?.statementAudit):null;
     if(audit?.delayed)questionUncertain=true;
+    if(audit?.conflicts&&ask("[statement-conflict]","명세서 내용이 서로 다른 청구 회차가 "+audit.conflicts+"건입니다. 최종본을 확인할까요?","재발행 전후의 내역이 달라 자동 대조를 보류했습니다. 원장은 유지합니다.","카드"))assetCount++;
     if(audit?.held&&ask("[statement-held]","명세서 "+audit.held+"건의 첨부 또는 카드 귀속을 확인할까요?","자동 대조 보류 · 원장과 실제 결제 상태는 유지합니다.","카드"))assetCount++;
     for(const [id,r] of Object.entries(audit?.checks||{})){
       if(!r.review)continue;
       const card=CARDS.find(c=>c.id===r.cardId);
       if(!card){questionUncertain=true;continue}
       const title=r.billingCycle.slice(0,7)+" "+card.name;
-      if(ask("[statement]"+id,title+" 명세서에서 "+(r.cycle?"청구 회차":r.missing?"누락 후보":"상세 차이")+"를 확인할까요?",auditLabel(r)+" · 자산 탭에서 대조 후 승인한 건만 정정합니다.","카드"))assetCount++;
+      if(ask("[statement]"+id,title+" 명세서에서 "+(r.cycle?"청구 회차":r.missing?"누락 후보":"상세 차이")+"를 확인할까요?",auditLabel(r)+" · 자산 탭에서 대조 후 승인한 건만 정정합니다.","카드")){
+        assetCount++;
+        section.lastElementChild.dataset.auditAt=String(r.checkedAt);
+      }
     }
     let insuranceReady=!!assetQuestions&&!insurance.length;
     if(insurance.length){
@@ -4600,7 +4605,7 @@ function observationState(at,now){
         card.append(el("span",topic,"topic"),el("h3",item.querySelector("strong").textContent));
         const source=sources.get(item)||"보고·예약 미결 목록";
         const asset=source==="자산 검토"||source.startsWith("보험 · ");
-        const observed=item.dataset.kind==="카드"&&audit?audit.checkedAt:asset?brief?.checkedAt:source==="일일보고 질문"?asOf:parse(data.checkedAt);
+        const observed=item.dataset.kind==="카드"&&audit?Number(item.dataset.auditAt||audit.checkedAt):asset?brief?.checkedAt:source==="일일보고 질문"?asOf:parse(data.checkedAt);
         field("질문 근거",source+(Number.isFinite(observed)?" · "+stamp(observed)+" 집계 (한국 시각)":""));
         const hint=item.querySelector("small")?.textContent;
         const fact=hint?.startsWith("확인 · ");
@@ -5183,15 +5188,18 @@ const updateAgenda=setupAgenda();
     function render(snapshot,current,receive){
       const {feed,requests={},management,assetBrief,statementAudit:a}=snapshot.val()||{};
       let assets=assetBrief;
-      if(a&&assets){
+      let persistent=null;
+      if(a){
         const age=Date.now()-a.checkedAt,entries=Object.entries(a.checks||{});
-        const valid=a.version===1&&Number.isSafeInteger(a.checkedAt)&&age>=0&&age<480000&&a.count===entries.length&&Number.isSafeInteger(a.held)&&a.held>=0&&entries.every(([id,r])=>
-          r?.scope==="card"&&r.source==="email"&&r.withdrawal==="unverified"&&["naver","shinhan","hyundai_mine","hyundai_mom"].includes(r.cardId)&&
+        const event=a.version===2&&a.mode==="event"&&Number.isSafeInteger(a.conflicts)&&a.conflicts>=0;
+        const valid=(event||a.version===1&&age<480000)&&Number.isSafeInteger(a.checkedAt)&&age>=0&&a.count===entries.length&&Number.isSafeInteger(a.held)&&a.held>=0&&entries.every(([id,r])=>
+          r?.scope==="card"&&Number.isSafeInteger(r.checkedAt)&&r.checkedAt>0&&r.checkedAt<=a.checkedAt&&r.source==="email"&&r.withdrawal==="unverified"&&["naver","shinhan","hyundai_mine","hyundai_mom"].includes(r.cardId)&&
           /^\d{4}-(0[1-9]|1[0-2])-10$/.test(r.billingCycle)&&id===r.cardId+"-"+r.billingCycle&&["total_match","detail_match","mismatch"].includes(r.status)&&r.review===(r.status!=="detail_match")&&
           typeof r.amountMatch==="boolean"&&typeof r.prepayMatch==="boolean"&&["comparedAmount","count","exact","date","cycle","missing","unknown","alias","extra","adjustment","prepaid","discount","installment","unlinked"].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0));
-        assets={...assets,statementAudit:valid?a:{delayed:true}};
+        if(event||a.version===2)persistent=valid?a:{delayed:true};
+        else if(assets)assets={...assets,statementAudit:valid?a:{delayed:true}};
       }
-      receive(management,assets);
+      receive(management,assets,persistent);
       if(!feed){show("맥 Mail 동기화 대기 중");return;}
       const entries=Object.entries(feed.items||{}).sort((a,b)=>b[1].at-a[1].at);
       const stale=Date.now()-feed.checkedAt>900000;
@@ -5282,7 +5290,12 @@ const updateAgenda=setupAgenda();
           }else stamps.set(key,{at,part});
           return true;
         }
-        function receive(home,assets){
+        function receive(home,assets,persistent){
+          if(!financeAllowed())return;
+          if(persistent&&!persistent.delayed){
+            if(accept("statements",persistent.checkedAt,persistent))statementHistory=persistent;
+            else if(!statementHistory||persistent.checkedAt===statementHistory.checkedAt)statementHistory={delayed:true};
+          }else if(!statementHistory||persistent?.delayed)statementHistory=persistent;
           const stamp=Date.parse(home?.checkedAt);
           if(assets&&!accept("assets",assets.checkedAt,assets.questions))assets={...assets,questions:null};
           if(home){
