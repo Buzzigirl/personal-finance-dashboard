@@ -317,6 +317,18 @@
     .app a:not([data-nav]){color:var(--blue)}
     button,input,select,textarea,dialog{color:var(--text)}
     #home{max-width:1100px;margin:auto}
+    .overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px;font-variant-numeric:tabular-nums}
+    .overview a,#open-brief{display:grid;align-content:start;gap:6px;background:white;color:#192f49;border:1px solid #dee7ef;border-radius:18px;padding:16px;text-decoration:none;overflow-wrap:anywhere}
+    .overview a:first-child{grid-column:1/-1;background:linear-gradient(115deg,#102f52,#155b69);color:white;border:0;padding:21px}
+    .overview small,#open-brief small{font-size:.77rem;line-height:1.5;color:#526981}
+    .overview a:first-child small{color:#d3e9ef}
+    .overview b,#open-brief b{font-size:.88rem}
+    .overview strong{font-size:clamp(1rem,3.9vw,1.34rem);letter-spacing:-.035em}
+    .overview a:first-child strong{font-size:clamp(1.55rem,6.2vw,2.15rem)}
+    #open-brief{margin-bottom:16px;border-left:4px solid #187269}
+    #open-brief:empty,.overview:empty{display:none}
+    @media(max-width:520px){.overview a{padding:13px}.overview a:nth-child(n+4){grid-column:1/-1}}
+    @media(max-width:370px){.overview a{grid-column:1/-1}}
     .planner{display:grid;gap:20px;align-items:start;margin:6px auto 0}
     .planner section,.planner aside{min-width:0}
     .planner h2{margin:0 0 12px;font-size:1.01rem;font-weight:700}
@@ -1041,6 +1053,8 @@ SOFTWARE.
     <main>
       <div id="offline-note" class="offline">오프라인 모드입니다. 현재 입력한 내용은 다른 사용자와 공유되지 않으며 새로고침하면 사라질 수 있습니다.</div>
       <div data-view="home" id="home">
+        <section class="overview" id="money-brief" aria-label="자산 요약"></section>
+        <a id="open-brief" href="#agenda"></a>
         <div id="agenda-brief"></div>
       </div>
       <div data-view="assets" id="asset-section" hidden>
@@ -2071,7 +2085,9 @@ SOFTWARE.
       panel.append(make("small","",(plan?"실행 미확인":has?"확인 "+actual+"회":"실납 회차 미확인")+(valid?" / 계획 "+total+"회": " · 전체 회차 미정")+(marker?" · 주황선은 현재 월":"")));
       host.append(panel);
     }
+    let valuation=null;
     function paintBrief(){
+      valuation=null;
       if(!financeAllowed())return;
       const loans=document.getElementById("loan-body"),saving=document.getElementById("stock-section");
       const keep=!!loans.querySelector("details[open]");
@@ -2175,6 +2191,7 @@ SOFTWARE.
           s.candidate?"후보 시세 · 합산 제외"+(known?" · "+info(v):" · 조회 실패"):(s.asOf?s.asOf+" 수량 기준 · ":"")+(known?info(v)+(paired?" · 약 "+money(Math.round(s.qty*v.price*fx.price)):" · 평가 제외"):"시세 조회 대기"));
       }
 
+      if(n&&Number.isSafeInteger(Math.round(total)))valuation={amount:Math.round(total),date:fmt(fx.at).slice(0,10),n,held:stocks.filter(s=>!s.candidate).length};
       point(equity,"추정 평가액 · "+n+"/"+stocks.filter(s=>!s.candidate).length+"종",n?money(Math.round(total)):"산출 대기","서울 시각 · 같은 날짜의 확인분만 합산 · 시세 지연 가능");
       equity.lastChild.classList.add("valuation");equity.insertBefore(equity.lastChild,equity.children[3]);
       if(total>0&&Number.isFinite(total)){
@@ -2215,7 +2232,7 @@ SOFTWARE.
     window.ownerBrief=acceptBrief;
     window.ownerBalances=value=>{
       if(!financeAllowed())return;
-      accounts=value;renderSummary();
+      accounts=value;renderSummary();renderOverview();
       const panel=document.querySelector('[data-card-id="living"]'),snapshot=confirmedLiving(activeCycle);
       if(panel&&snapshot){
         const last=livingBalance(snapshot,activeCycle);
@@ -2257,7 +2274,8 @@ SOFTWARE.
       stopManual(waiting);
       loadReference(null);
       document.querySelector("#asset-locked a").textContent=connectionPhase==="restoring"?"연결 확인 중":waiting?"자동 재연결 중 · 연결 상태 확인 ›":"본인 연결 후 자산 확인하기 ›";
-      ownerSession=null;
+      ownerSession=null;valuation=null;
+      for(const id of ["money-brief","open-brief"])document.getElementById(id).replaceChildren();
       const off=ledgerOff;ledgerOff=null;
       firebaseReady=false;syncState="connecting";
       records={transactions:{},updates:{},messages:{},statementChecks:{}};
@@ -2335,11 +2353,14 @@ SOFTWARE.
       }
       return result;
     }
+    function bankEntries(){
+      return Object.values(records.transactions||{}).filter(r=>r?.ledgerKind==="bank"&&!r.dashboardDeleted&&Number.isSafeInteger(r.occurredAt)&&r.occurredAt>0&&r.occurredAt<=Date.now()&&Number.isSafeInteger(r.amount)&&r.amount>0&&Number.isSafeInteger(r.balance)&&r.balance>=0&&["deposit","withdraw"].includes(r.direction));
+    }
     function renderBank(){
       const host=document.getElementById("bank-alerts");
       host.replaceChildren();
       if(!financeAllowed())return;
-      const rows=Object.values(records.transactions||{}).filter(r=>r.ledgerKind==="bank"&&!r.dashboardDeleted&&Number.isSafeInteger(r.occurredAt)&&r.occurredAt>0&&r.occurredAt<=Date.now()&&Number.isSafeInteger(r.amount)&&r.amount>0&&Number.isSafeInteger(r.balance)&&r.balance>=0&&["deposit","withdraw"].includes(r.direction));
+      const rows=bankEntries();
       for(const bank of ["KB","SOL"]){
         const sorted=orderBank(rows.filter(x=>x.bank===bank));
         if(!sorted.length)continue;
@@ -2821,7 +2842,59 @@ SOFTWARE.
         " · 환급 예정 "+audit.pendingRefunds+" · 미인식 문자 "+audit.unparsedMessages+
         " · 명세서 확인 "+audit.statementDiscrepancies+" · 실제 수신 누락은 원본 대조 필요";
     }
+    function renderOverview(){
+      const host=document.getElementById("money-brief");
+      host.replaceChildren();
+      if(!financeAllowed())return;
+      const today=SEOUL_DATE.format(new Date()),month=today.slice(0,7);
+      const cycle=shiftMonth(month,Number(today.slice(8))>=10?1:0)+"-10";
+      const rows=firebaseReady?bankEntries().filter(r=>["KB","SOL"].includes(r.bank)):[];
+      const cash=[],notes=[];
+      for(const bank of ["KB","SOL"]){
+        const latest=orderBank(rows.filter(r=>r.bank===bank))[0];
+        if(latest?.clear){
+          cash.push(latest.row.balance);
+          notes.push(bank+" "+SEOUL_DATE.format(new Date(latest.row.occurredAt)));
+        }
+      }
+      const balance=a=>{
+        const b=a?.balance;
+        return !a?.balanceConflict&&Number.isSafeInteger(b?.value)&&b.value>=0&&Number.isSafeInteger(b.at)&&b.at>=1e12&&b.at<=Date.now()&&
+          ![a.pendingAt,a.concurrentAt,a.deposit?.at].some(t=>t>b.at)?b:null;
+      };
+      const pocket=balance(accounts?.allowance);
+      if(pocket){cash.push(pocket.value);notes.push("용돈 "+SEOUL_DATE.format(new Date(pocket.at)))}
+      const sum=cash.reduce((a,b)=>a+b,0),stock=brief&&valuation;
+      const card=(name,value,hint,href="#asset-section")=>{
+        const link=make("a");link.href=href;
+        link.append(make("b","",name+" ›"),make("strong","",value),make("small","",hint));host.append(link);
+      };
+      const combined=cash.length&&stock&&Number.isSafeInteger(sum+stock.amount);
+      card("순자산 · 현금 + 주식"+(cash.length<3||!stock||stock.n!==stock.held?" · 일부 확인":""),
+        combined?money(sum+stock.amount):"합계 확인 중",
+        "현금 "+money(cash.length?sum:null)+"  ·  주식 "+money(stock?.amount)+" · "+
+        [...notes,stock?"주식 "+stock.date+" 추정":"시세 확인 중"].join(" · ")+" · 각 최종 확인분, 공동 생활비·부채 제외");
+      const monthly=rows.filter(r=>SEOUL_DATE.format(new Date(r.occurredAt)).slice(0,7)===month);
+      for(const [direction,label] of [["deposit","수입"],["withdraw","지출"]]){
+        const items=monthly.filter(r=>r.direction===direction);
+        card(Number(month.slice(5))+"월 "+label,items.length?money(items.reduce((t,r)=>t+r.amount,0)):"미확인",
+          "KB·신한 "+(direction==="deposit"?"입금":"출금")+" 기준 · 이체 포함");
+      }
+      const proof=confirmedLiving(cycle),app=balance(accounts?.living);
+      const date=app&&SEOUL_DATE.format(new Date(app.at));
+      const useApp=date&&date>=shiftMonth(cycle.slice(0,7),-1)+"-10"&&(!proof||app.at>Date.parse(proof.through)+59999);
+      card("공동 생활비 잔액",money(useApp?app.value:proof?.balance),
+        (useApp?date+" 앱 확인":proof?proof.through.slice(0,10)+" 거래 후":"잔액 근거 대기")+" · 매월 10일 시작");
+      const {plan,reference,referenceRate,confirmedInterest}=brief?.loan||{};
+      const estimate=validDay(plan)&&plan>today&&Number.isSafeInteger(reference)&&reference>0&&Number.isFinite(referenceRate)&&referenceRate>0
+        ?Math.round(reference*referenceRate/1200):null;
+      const prior=validDay(confirmedInterest)&&confirmedInterest<=today?confirmedInterest+" 이자 납부 확인 · ":"";
+      const schedule=validDay(plan)?plan+(plan>=today?" 주담대 실행 예정":" 주담대 실행 여부 확인 필요"):"실행 일정 미확인";
+      card("대출 납부 예정",estimate?"중도금 월 이자 약 "+money(estimate):"다음 납부 미확인",
+        prior+"실제 청구액·납부일 미확인 · "+schedule,"#loan-section");
+    }
     function renderHomeFinance(){
+      renderOverview();
       if(!financeAllowed())return;
       var host=document.getElementById("home-finance-status");
       if(!firebaseReady){host.textContent=syncState==="connecting"?"장부 확인 중":"장부 연결 확인 필요";return;}
@@ -4232,6 +4305,7 @@ function observationState(at,now){
   let reportWeek=null,reportDay=null,reportBoundary=Infinity;
   const dailyKinds=new Map([["decision","판단"],["approval","승인"],["information","정보 확인"]]);
   function reports(data,today,now){
+    const preview=byId("open-brief");preview.replaceChildren();
     const host=byId("reports"),old=new Set([...host.querySelectorAll("details[open]")].map(x=>x.id));
     const chosen=byId("policy-jump")?.value,focused=host.contains(document.activeElement)?document.activeElement.id:"";
     host.replaceChildren();
@@ -4439,6 +4513,12 @@ function observationState(at,now){
     summary.append(el("strong",count?"답변 대기 "+count+"건":!anyChecked||questionUncertain||unknownActions||remaining.length>assetCount||(!verified&&inbox?.count>0)||(!dailyReady&&asOf>=today&&d?.summary?.actionCount>0)?"질문 확인 중":gaps.length?"확인한 범위에서 답변이 필요한 질문이 없습니다.":"답변이 필요한 질문이 없습니다."));
     if(count)summary.append(el("div",[...byKind].map(([name,n])=>name+" "+n+"건").join(" · ")));
     if(gaps.length)summary.append(el("small",gaps.join(" · ")));
+    if(connected&&financeAllowed()){
+      preview.append(el("b","미결 질문 ›"),el("span",summary.firstChild.textContent));
+      for(const row of [...section.querySelectorAll(".report-request strong")].slice(0,2))
+        preview.append(el("span",row.textContent));
+      if(gaps.length)preview.append(el("small",gaps.join(" · ")));
+    }
     if(waiting)return;
     const monday=today-((new Date(today+32400000).getUTCDay()+6)%7)*DAY;
     if(reportDay<monday)reportDay=today;
