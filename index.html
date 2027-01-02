@@ -193,16 +193,20 @@
     .spending h3{margin:0;font-size:1rem}
     .spending p,.spending a{font-size:.82rem;margin:6px 0;color:#4b6479}
     .spending a{display:inline-block;color:#115981;font-weight:700;padding:10px 0}
-    .spending .wheel{width:min(100%,198px);aspect-ratio:1;margin:18px auto;border-radius:50%;display:grid;place-items:center}
-    .spending .hub{display:grid;align-content:center;text-align:center;background:white;width:77%;aspect-ratio:1;border-radius:50%;font-size:.75rem;color:#4b6479}
-    .spending .hub strong{font-size:clamp(.96rem,4.1vw,1.14rem);color:#14334d;letter-spacing:-.04em}
-    .spending ul{list-style:none;padding:0;margin:0}
-    .spending li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 48px;gap:7px;align-items:center;border-bottom:1px solid #e2ebf2;padding:9px 0;font-size:.84rem}
-    .spending li i{width:10px;height:10px;border-radius:50%}
-    .spending li small{text-align:right;font-size:.78rem;color:#496174}
-    .spending .split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));align-items:center;gap:10px}
+    .spending .expense-wheel{max-width:545px;margin:14px auto 8px;padding:0;font-variant-numeric:tabular-nums}
+    .expense-wheel figcaption{display:flex;gap:4px 10px;flex-wrap:wrap;justify-content:center;align-items:baseline;font-size:.85rem;color:#40576b}
+    .expense-wheel figcaption strong{font-size:1.12rem;color:#15364c}
+    .expense-plot{position:relative;display:grid;grid-template-columns:min(31%,118px) 1fr min(31%,118px);min-height:clamp(122px,44vw,238px);margin-top:12px;gap:0}
+    .expense-plot svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .expense-lane{display:flex;flex-direction:column;justify-content:space-evenly;gap:8px;min-width:0}
+    .expense-lane.right{grid-column:3}
+    .expense-lane.left{text-align:right}
+    .sector-label{border-inline-start:3px solid var(--sector);padding:1px 0 1px 4px;min-width:0;font-size:.77rem;line-height:1.3;letter-spacing:-.025em;color:#193649;overflow-wrap:anywhere;white-space:normal}
+    .expense-lane.left .sector-label{border-inline-start:0;border-inline-end:3px solid var(--sector);padding:1px 4px 1px 0}
+    .sector-label span,.sector-label b,.sector-label small{display:block;color:inherit;line-height:1.32;font-size:inherit}
+    .sector-label small{color:#415a6b}
+    @media(max-width:360px){.sector-label{font-size:.73rem}}
     .spending .basis{margin-top:14px;padding:10px;background:#eff5fa;border-radius:10px}
-    @media(max-width:360px){.spending li{font-size:.79rem;gap:5px;grid-template-columns:9px minmax(0,1fr) auto 43px}}
     .living-proof{margin:10px 0 14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow-wrap:anywhere}
     .living-proof>strong{display:block;font-size:1.07rem;color:var(--blue)}
     .living-proof small{display:block;line-height:1.5;color:var(--muted)}
@@ -1615,19 +1619,31 @@ SOFTWARE.
         !Array.isArray(x.rows)||!x.rows.length||x.start!==livingBasis(x.cycle)||!Number.isSafeInteger(x.balance)||x.balance<0||
         (observed?(typeof x.through!=="string"||!validDay(x.through.slice(0,10))||
           !/^T([01][0-9]|2[0-3]):[0-5][0-9]\+09:00$/.test(x.through.slice(10))||Date.parse(x.through)>Date.now()||
-          x.through.slice(0,10)!==x.rows.at(-1)?.at?.slice?.(0,10)||Date.parse(x.rows.at(-1)?.at)>Date.parse(x.through)+59999):
+          x.through.slice(0,10)!==x.rows.at(-1)?.at?.slice?.(0,10)):
           (!Number.isSafeInteger(Date.parse(x.through))||Date.parse(x.through)>Date.now()||x.through!==x.rows.at(-1)?.at)))return null;
       // Validate the complete original capture before slicing it. Older captures start on the 10th.
       const prior=shiftMonth(x.cycle.slice(0,7),-1)+"-10";
-      let previous="",balance=x.start;
+      let previous="",lastTimed="",balance=x.start;
+      const unidentified=new Set();
       for(const row of x.rows){
         const {at,amount,group,label}=row||{};
         if(typeof at!=="string"||(!(observed&&validDay(at))&&
           (!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:00\+09:00$/.test(at)||Date.parse(at)>Date.now()))||
-          !validDay(at.slice(0,10))||at<=previous||at.slice(0,10)<prior||at.slice(0,10)>x.cycle||
+          !validDay(at.slice(0,10))||(observed?at.slice(0,10)<previous.slice(0,10):at<=previous)||at.slice(0,10)<prior||at.slice(0,10)>x.cycle||
           !Number.isSafeInteger(amount)||!amount||![label,group].every(s=>typeof s==="string"&&s.length>0&&s.length<=24)||
           (amount>0)!==(group==="입금"||group==="취소"))return null;
         if(observed&&group==="혼합"&&label.startsWith("약")&&!splitExpense(row))return null;
+        if(observed){
+          // A date without a time describes a Seoul calendar day, never a UTC instant.
+          if(at.length===10){
+            const k=JSON.stringify([at,amount]);
+            if(unidentified.has(k))return null;
+            unidentified.add(k);
+          }else{
+            if(at<=lastTimed||Date.parse(at)>Date.parse(x.through)+59999)return null;
+            lastTimed=at;
+          }
+        }
         previous=at;
         balance+=amount;
         if(!Number.isSafeInteger(balance))return null;
@@ -1671,21 +1687,26 @@ SOFTWARE.
         source:x.observed?"통장 잔액 · 앱 확인":"통장 잔액 · 캡처"};
     }
     // A verified snapshot and entered rows can overlap. Never sum the two.
+    function nonConsumption(category,memo){
+      const normalize=v=>typeof v==="string"?v.normalize("NFKC").replace(/\s/g,""):"";
+      const c=normalize(category),m=normalize(memo);
+      const skip=["이체","내부이체","계좌이체","생활비이체","용돈보전","송금","저축","적금","카드대금","카드결제대금","카드대금납부","정산","오입금반환","착오송금반환"];
+      return skip.includes(c)||skip.includes(m);
+    }
     function spendingMix(ledger,proof){
       const groups=new Map(),credits=new Map();
-      const skip=new Set(["이체","내부이체","계좌이체","생활비이체","용돈보전","송금","저축","적금","카드대금","카드결제대금","카드대금납부","정산"]);
       let excluded=0,refund=0,unassigned=0;
       const clean=v=>typeof v==="string"?v.trim().replace(/\s/g,""):"";
       function add(category,value){
         const key=clean(category);
-        if(skip.has(key)){excluded+=value;return}
+        if(nonConsumption(key,"")){excluded+=value;return}
         const name=!key||["용도미확인","미확인","기타","미분류"].includes(key)?"기타·미분류":category.trim();
         groups.set(name,(groups.get(name)||0)+value);
       }
       if(proof){
         for(const r of proof.rows){
           if(r.amount<0){
-            if(["오입금 반환","착오송금 반환","용돈 보전","생활비 이체","송금"].includes(r.label)){excluded-=r.amount;continue}
+            if(nonConsumption(r.group,r.label)){excluded-=r.amount;continue}
             for(const [name,value] of splitExpense(r)||[[r.group,-r.amount]])add(name,value);
           }
           else if(r.group==="취소"){
@@ -1700,7 +1721,7 @@ SOFTWARE.
         if(ledger.opening)add("",ledger.opening);
         for(const r of ledger.entries){
           const memo=clean(r.memo);
-          if(["생활비이체","용돈보전","송금","오입금반환"].includes(memo))excluded+=billedAmount(r);
+          if(nonConsumption(r.category,memo))excluded+=billedAmount(r);
           else add(r.category,billedAmount(r));
         }
       }
@@ -1711,9 +1732,85 @@ SOFTWARE.
       }
       const slices=[...groups].filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
       const total=slices.reduce((sum,[,n])=>sum+n,0);
-      if(!Number.isSafeInteger(total)||total+excluded+refund!==(proof?proof.total:ledger.used))return null;
+      if(!Number.isSafeInteger(total)||total+excluded+refund!==(proof?proof.total:(ledger.gross??ledger.used)))return null;
       return {slices,total,excluded,refund,unassigned};
     }
+    function livingWheel(slices,total){
+      const root=make("figure","expense-wheel"),caption=make("figcaption","","지출 합계 ");
+      caption.append(make("strong","",won(total)));
+      const plot=make("div","expense-plot"),left=make("div","expense-lane left"),right=make("div","expense-lane right");
+      const svg=(tag,props)=>{
+        const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+        for(const [k,v] of Object.entries(props))el.setAttribute(k,String(v));
+        return el;
+      };
+      const plane=svg("svg",{"aria-hidden":"true",focusable:"false",width:"100%",height:"100%"});
+      plot.append(left,plane,right);root.append(caption,plot);
+      const tau=Math.PI*2;
+      const palette=["#086f69","#3558ab","#b56617","#754b99","#b24159","#226b90","#55742e","#9d522e","#4b647d","#966402","#40548a","#82435c"];
+      let sum=0;
+      const arcs=slices.map(([name,amount],i)=>{
+        const a=sum/total*tau,b=(sum+=amount)/total*tau;
+        const exact=amount/total*1000;
+        return {name,amount,a,b,mid:(a+b)/2,i,units:Math.floor(exact),fraction:exact%1,color:palette[i%palette.length]};
+      });
+      const order=arcs.slice().sort((a,b)=>b.fraction-a.fraction||a.i-b.i);
+      for(let i=0,n=1000-arcs.reduce((s,r)=>s+r.units,0);i<n;i++)order[i].units++;
+      // Split the anchor points as evenly as possible between the two sides.
+      let angle=0,score=Infinity;
+      const cuts=arcs.flatMap(r=>[r.mid%Math.PI,(r.mid+Math.PI/2)%Math.PI]).sort((a,b)=>a-b);
+      for(let j=0;j<cuts.length;j++){
+        const u=cuts[j],v=cuts[j+1]??cuts[0]+Math.PI,t=Math.PI/2-(u+v)/2;
+        const n=arcs.filter(r=>Math.cos(t+r.mid)>0).length;
+        const cost=Math.abs(2*n-arcs.length)*4-(v-u);
+        if(cost<score){angle=t;score=cost}
+      }
+      if(arcs.length===1)angle=-Math.PI;
+      for(const r of arcs){
+        r.side=Math.cos(angle+r.mid)>0?1:-1;
+        r.y=Math.sin(angle+r.mid);
+        const label=make("div","sector-label"),percent=r.units?(r.units/10).toFixed(1)+"%":"0.1% 미만";
+        label.style.setProperty("--sector",r.color);
+        label.append(make("span","",r.name),make("b","",won(r.amount)),make("small","",percent));
+        label.setAttribute("role","group");
+        label.setAttribute("aria-label",r.name+" "+won(r.amount)+" "+percent);
+        label.dataset.label=r.i;r.label=label;
+      }
+      for(const r of arcs.slice().sort((a,b)=>a.y-b.y)) (r.side>0?right:left).append(r.label);
+      function draw(){
+        const w=plot.clientWidth,h=plot.clientHeight;
+        if(!w||!h)return;
+        const box=plot.getBoundingClientRect(),cx=w/2,cy=h/2;
+        const rail=(w-left.offsetWidth-right.offsetWidth)/2;
+        const span=Math.min(13,rail*.29),radius=Math.max(1,Math.min(rail-span-2,h/2-3,112));
+        const xy=(a,r=radius)=>[cx+Math.cos(a)*r,cy+Math.sin(a)*r].join(" ");
+        const shapes=document.createDocumentFragment();
+        for(const r of arcs){
+          const a=angle+r.a,b=angle+r.b;
+          const sector=arcs.length===1?svg("circle",{cx,cy,r:radius,fill:r.color}):
+            svg("path",{d:"M"+cx+" "+cy+" L"+xy(a)+" A"+radius+" "+radius+" 0 "+(b-a>Math.PI?1:0)+" 1 "+xy(b)+" Z",fill:r.color});
+          sector.dataset.sector=r.i;shapes.append(sector);
+        }
+        shapes.append(svg("circle",{cx,cy,r:radius*.49,fill:"#fff"}));
+        for(const r of arcs){
+          const b=r.label.getBoundingClientRect(),y=b.top-box.top+b.height/2,x=(r.side<0?b.right:b.left)-box.left;
+          const a=angle+r.mid,elbow=cx+r.side*(radius+1);
+          const end=x-r.side*2;
+          // Monotone tracks preserve vertical order, including very small adjacent sectors.
+          const line=svg("polyline",{points:[xy(a),elbow+" "+(cy+r.y*radius),end+" "+y,x+" "+y].join(" "),stroke:r.color,fill:"none","stroke-width":1.25,"stroke-linejoin":"round"});
+          line.dataset.leader=r.i;shapes.append(line);
+        }
+        plane.replaceChildren(shapes);
+      }
+      if(typeof ResizeObserver==="function"){
+        const observer=new ResizeObserver(draw);
+        observer.observe(plot);
+        for(const r of arcs)observer.observe(r.label);
+      }
+      requestAnimationFrame(draw);
+      return root;
+    }
+
     function spendingPanel(host,ledger,proof){
       const captured=proof;
       proof=livingChartSource(ledger,proof);
@@ -1723,26 +1820,14 @@ SOFTWARE.
       note(ledger.start+" ~ "+ledger.end+" · 월 기준 "+won(ledger.budget));
       if(ledger.held)note("중복 기록 불일치 · 확인 보류 "+ledger.held+"건은 장부 합계에서 제외했습니다.");
       if(captured&&!proof)note("10일 캡처 "+captured.rows.length+"건은 분석에서 별도 표시 · 중복 합산 제외");
+      if(!proof&&brief?.livingSnapshot&&!verifiedLivingSource())note("확인 자료의 날짜·중복·형식을 확인 중입니다. 해당 자료는 합산하지 않았습니다.");
       if(!data)note(ledger.held?"집계 가능한 지출이 없습니다.":"확인된 지출 자료가 없습니다.");
       else{
         const {slices,total,excluded,refund,unassigned}=data;
         note(proof?proof.through.slice(0,10)+"까지 확인분 · 별도 등록 내역 제외":"등록한 지출 기준");
         if(proof?.rows.some(splitExpense))note("혼합 결제의 용도별 금액은 본인 추정입니다. 총액은 한 번만 반영했습니다.");
         if(total){
-          const colors=["#167b75","#315aa9","#d38829","#8154aa","#c5546c","#398cb8","#75903e","#ad6036","#616f87"];
-          const split=make("div","split"),wheel=make("div","wheel"),hub=make("div","hub","지출 합계"),list=make("ul");
-          hub.append(make("strong","",won(total)));wheel.append(hub);split.append(wheel,list);box.append(split);
-          const stops=[],tenths=slices.map(([,n])=>Math.floor(n*1000/total));
-          const order=slices.map(([,n],i)=>[i,n*1000/total-tenths[i]]).sort((a,b)=>b[1]-a[1]);
-          for(let i=0,left=1000-tenths.reduce((a,b)=>a+b,0);i<left;i++)tenths[order[i][0]]++;
-          let sum=0;
-          slices.forEach(([name,n],i)=>{
-            const color=colors[i%colors.length],row=make("li"),dot=make("i");
-            dot.style.background=color;dot.setAttribute("aria-hidden","true");
-            stops.push(color+" "+sum/total*100+"% "+(sum+n)/total*100+"%");sum+=n;
-            row.append(dot,make("span","",name),make("b","",won(n)),make("small","",(tenths[i]/10).toFixed(1)+"%"));list.append(row);
-          });
-          wheel.style.background="conic-gradient("+stops.join(",")+")";
+          box.append(livingWheel(slices,total));
         }else note("확인 지출 "+won(0));
         const basis=[];
         if(excluded)basis.push("정산·반환·이체 등 제외 "+won(excluded));
@@ -1859,10 +1944,11 @@ SOFTWARE.
       }
       const itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       for(const k of Object.keys(flows))if(Number.isSafeInteger(ledger?.[k]))flows[k]=ledger[k];
-      const used=opening+itemized;
+      const excluded=entries.reduce((sum,r)=>sum+(nonConsumption(r.category,r.memo)?billedAmount(r):0),0);
+      const gross=opening+itemized,used=gross-excluded;
       const recorded=opening>0||entries.length>0||(!held&&ledger?.complete===true);
       const remaining=recorded&&ledger?basis-used+(Number(ledger?.balanceOffset)||0):null;
-      return {recorded,held,opening,entries,itemized,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
+      return {recorded,held,opening,entries,itemized,gross,excluded,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
     }
     function foreignPending(item){
       return !!(item.fxPending||item.fxCurrency&&!(item.fxConfirmed===true&&Number.isSafeInteger(item.amount)&&item.amount>0));
@@ -3259,6 +3345,7 @@ SOFTWARE.
         var label=make("th","",cycle.slice(0,4)+"년 "+Number(cycle.slice(5,7))+"월"); label.scope="row";
         const capture=confirmedLiving(cycle,source);
         var amount=make("td","",ledger.recorded?won(ledger.used):ledger.held?"—":"장부 미등록");
+        if(ledger.excluded)amount.append(make("small","","이체·반환 등 "+won(ledger.excluded)+" 제외"));
         if(ledger.held)amount.append(make("small","","확인 보류 "+ledger.held+"건 제외"));
         if(capture)amount.append(make("small","",(capture.observed?"확인분 ":"캡처 ")+capture.rows.length+"건 별도"));
         if(ledger.recorded&&ledger.flows.refund>0)amount.append(make("small","","환불 별도"));
@@ -3307,15 +3394,18 @@ SOFTWARE.
         host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 기간에 등록된 생활비 내역이 없습니다."));
         return;
       }
-      var byCategory=new Map(), list=make("ul","living-category");
-      for(var item of selected.entries){
-        var category=normalizeText(item.category,40)||"기타";
-        byCategory.set(category,(byCategory.get(category)||0)+billedAmount(item));
+      // Only itemized consumption has category evidence. Keep the entries above unchanged.
+      const detail=spendingMix({...selected,opening:0,gross:selected.itemized},null);
+      if(!detail||!detail.total){
+        host.append(make("p","detail-title",detail?"세부 소비 0원 · 이체·반환 등은 출금 목록에만 표시합니다.":"세부 소비 합계를 확인 중입니다."));
+        if(selected.opening)host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 월 합계에만 포함됩니다."));
+        return;
       }
-      [...byCategory].sort((a,b)=>b[1]-a[1]).forEach(function([category,amount]){
-        var row=make("li"), label=make("div"), percent=amount/selected.itemized*100;
+      var list=make("ul","living-category");
+      detail.slices.forEach(function([category,amount]){
+        var row=make("li"), label=make("div"), percent=amount/detail.total*100;
         label.append(make("span","",category),make("strong","",won(amount)));
-        row.append(label,livingMeter(percent),make("small","","세부 지출의 "+Math.round(percent)+"%")); list.append(row);
+        row.append(label,livingMeter(percent),make("small","","세부 소비의 "+Math.round(percent)+"%")); list.append(row);
       });
       host.append(list);
       if(selected.opening) host.append(make("p","detail-title","세부 내역이 없는 기존 합계 "+won(selected.opening)+"은 위 월 합계에만 포함됩니다."));
