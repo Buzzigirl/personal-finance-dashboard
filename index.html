@@ -1698,8 +1698,9 @@ SOFTWARE.
       const note=(s,css="")=>box.append(make("p",css,s));
       box.append(make("h3","","생활비 지출 구성"));host.append(box);
       note(ledger.start+" ~ "+ledger.end+" · 월 기준 "+won(ledger.budget));
+      if(ledger.held)note("중복 기록 불일치 · 확인 보류 "+ledger.held+"건은 장부 합계에서 제외했습니다.");
       if(captured&&!proof)note("10일 캡처 "+captured.rows.length+"건은 분석에서 별도 표시 · 중복 합산 제외");
-      if(!data)note("확인된 지출 자료가 없습니다.");
+      if(!data)note(ledger.held?"집계 가능한 지출이 없습니다.":"확인된 지출 자료가 없습니다.");
       else{
         const {slices,total,excluded,refund,unassigned}=data;
         note(proof?proof.through.slice(0,10)+"까지 캡처 기준 · 별도 등록 내역 제외":"등록한 지출 기준");
@@ -1766,43 +1767,60 @@ SOFTWARE.
       return null;
     }
     function livingRows(){
-      const result=[],seen=new Set();
+      const result=[],groups=new Map();
       for(const [source,ledger] of Object.entries(LIVING_EXPENSE.cycles)){
         if(!validDay(source)||!source.endsWith("-10")||!Array.isArray(ledger?.entries))continue;
         ledger.entries.forEach((item,index)=>{
           if(!item)return;
-          if(item.id&&seen.has(item.id))return;
-          if(item.id)seen.add(item.id);
           // The stored edit and local hide flag always use the original key and billingCycle.
           const key="living-"+source+"-"+index;
           const row=editableLedgerRow(key,"living",{
             cardId:"living",billingCycle:source,date:item.date,merchant:item.memo,amount:item.amount
           });
-          if(item.confirmed===false||item.pending||item.status&&item.status!=="confirmed"||item.deleted||item.dashboardDeleted||
-            row.deleted||row.dashboardDeleted||row.pending||row.confirmed===false||!["approved","confirmed"].includes(row.status))return;
-          const day=livingRowDay(row.paymentDate||row.date,source);
-          const cycle=livingCycle(day);
-          if(!cycle)return;
-          if(item.kind&&item.kind!=="expense"){
-            if(Number.isSafeInteger(item.amount))result.push({cycle,kind:item.kind,amount:item.amount});
+          Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
+          const day=livingRowDay(row.paymentDate||row.date,source),cycle=livingCycle(day);
+          const hidden=livingHidden(row),kind=item.kind||"expense";
+          const valid=cycle&&item.confirmed!==false&&!item.pending&&(!item.status||item.status==="confirmed")&&
+            !item.deleted&&!item.dashboardDeleted&&!row.deleted&&!row.dashboardDeleted&&!row.pending&&row.confirmed!==false&&
+            ["approved","confirmed"].includes(row.status)&&!hidden;
+          const candidate=valid&&(kind==="expense"
+            ?billedAmount(row)>0&&{cycle,entry:row}
+            :Number.isSafeInteger(item.amount)&&{cycle,kind,amount:item.amount});
+          if(item.id==null||item.id===""){
+            if(candidate)groups.set(Symbol(),{candidate});
             return;
           }
-          Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
-          if(!livingHidden(row)&&billedAmount(row)>0)result.push({cycle,entry:row});
+          // Compare before filtering. A cancelled copy must never revive its matching expense.
+          const signature=JSON.stringify([livingRowDay(item.date,source)||item.date,kind,item.amount,item.memo,item.category,
+            item.status||"confirmed",item.confirmed!==false,!!item.pending,!!item.deleted,!!item.dashboardDeleted,
+            day||row.date,row.status,row.memo,row.amount,row.editedAmount,billedAmount(row),row.confirmed!==false,
+            !!row.pending,!!row.deleted,!!row.dashboardDeleted,hidden]);
+          const prior=groups.get(item.id);
+          if(!prior)groups.set(item.id,{signature,candidate,cycles:new Set([cycle||source])});
+          else{
+            prior.cycles.add(cycle||source);
+            if(signature!==prior.signature)prior.conflict=true;
+          }
         });
+      }
+      for(const group of groups.values()){
+        if(group.conflict)result.push({review:[...group.cycles]});
+        else if(group.candidate)result.push(group.candidate);
       }
       return result;
     }
     function livingCycles(rows=livingRows(),source=verifiedLivingSource()){
       return [...new Set([...Object.keys(LIVING_EXPENSE.cycles),selectedLivingCycle(),
-        ...rows.map(r=>r.cycle),...(source?.rows||[]).map(r=>livingCycle(r.at.slice(0,10)))])].sort();
+        ...rows.flatMap(r=>r.review||[r.cycle]),...(source?.rows||[]).map(r=>livingCycle(r.at.slice(0,10)))])].sort();
     }
     function livingLedger(cycle,rows=livingRows()){
       const ledger=LIVING_EXPENSE.cycles[cycle];
       const opening=Math.max(0,Number(ledger?.openingUsed)||0);
       const {start,end}=livingPeriod(cycle),budget=livingBudget(),basis=livingBasis(cycle);
       const entries=[],flows={deposit:null,transfer:null,refund:null};
+      let held=0;
       for(const r of rows){
+        if(r.review){if(r.review.includes(cycle))held++;continue}
         if(r.cycle!==cycle)continue;
         if(r.entry)entries.push(r.entry);
         else if(Object.hasOwn(flows,r.kind))flows[r.kind]=(flows[r.kind]??0)+r.amount;
@@ -1810,9 +1828,9 @@ SOFTWARE.
       const itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       for(const k of Object.keys(flows))if(Number.isSafeInteger(ledger?.[k]))flows[k]=ledger[k];
       const used=opening+itemized;
-      const recorded=opening>0||entries.length>0||ledger?.complete===true;
+      const recorded=opening>0||entries.length>0||(!held&&ledger?.complete===true);
       const remaining=recorded&&ledger?basis-used+(Number(ledger?.balanceOffset)||0):null;
-      return {recorded,opening,entries,itemized,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
+      return {recorded,held,opening,entries,itemized,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
     }
     function foreignPending(item){
       return !!(item.fxPending||item.fxCurrency&&!(item.fxConfirmed===true&&Number.isSafeInteger(item.amount)&&item.amount>0));
@@ -2826,7 +2844,7 @@ SOFTWARE.
         var note=card.note||card.point||"";
         if(card.id==="living"){
           const l=livingLedger(cycle),x=confirmedLiving(cycle),last=x&&livingBalance(x,cycle);
-          note=livingHint(cycle,l.recorded?"등록 지출":"자료 대기");
+          note=livingHint(cycle,l.held?"확인 보류 "+l.held+"건":l.recorded?"등록 지출":"자료 대기");
           if(last){
             due.textContent=money(last.amount);
             note=livingHint(cycle,last.date);
@@ -3208,12 +3226,15 @@ SOFTWARE.
         var ledger=livingLedger(cycle,rows), row=make("tr",cycle===selectedCycle?"selected-cycle":"");
         var label=make("th","",cycle.slice(0,4)+"년 "+Number(cycle.slice(5,7))+"월"); label.scope="row";
         const capture=confirmedLiving(cycle,source);
-        var amount=make("td","",ledger.recorded?won(ledger.used):"장부 미등록");
+        var amount=make("td","",ledger.recorded?won(ledger.used):ledger.held?"—":"장부 미등록");
+        if(ledger.held)amount.append(make("small","","확인 보류 "+ledger.held+"건 제외"));
         if(capture)amount.append(make("small","","캡처 "+capture.rows.length+"건 별도"));
         if(ledger.recorded&&ledger.flows.refund>0)amount.append(make("small","","환불 별도"));
         if(ledger.recorded){
-          var percent=ledger.used/ledger.basis*100;
-          amount.append(livingMeter(percent),make("small","","예산의 "+Math.round(percent)+"%"));
+          if(Number.isFinite(ledger.basis)&&ledger.basis>0){
+            var percent=ledger.used/ledger.basis*100;
+            amount.append(livingMeter(percent),make("small","","예산의 "+Math.round(percent)+"%"));
+          }else amount.append(make("small","","예산 비율 산정 불가"));
           var previous=livingLedger(shiftMonth(cycle.slice(0,7),-1)+"-10",rows);
           if(previous.recorded){
             var change=ledger.used-previous.used;
@@ -3246,6 +3267,10 @@ SOFTWARE.
         fold.append(entries);host.append(fold);
       }
       if(!selected.entries.length){
+        if(selected.held&&!selected.recorded){
+          host.append(make("p","detail-title","기록이 일치하지 않아 장부 합계 확인을 보류했습니다."));
+          return;
+        }
         if(proof&&!selected.recorded)return;
         host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 기간에 등록된 생활비 내역이 없습니다."));
         return;
