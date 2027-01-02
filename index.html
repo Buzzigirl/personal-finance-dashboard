@@ -1402,11 +1402,22 @@ SOFTWARE.
       var cycle=shiftMonth(day.slice(0,7),Number(day.slice(8))>=BILLING_VIEW_SWITCH_DAY?1:0)+"-10";
       return cycle<BILLING_CYCLE?BILLING_CYCLE:cycle;
     }
+    // A living period is named by its inclusive 10th. Card and pocket cutoffs are independent.
+    function livingCycle(day){
+      if(!validDay(day))return null;
+      return shiftMonth(day.slice(0,7),Number(day.slice(8))>10?1:0)+"-10";
+    }
+    function livingPeriod(cycle){
+      return {start:shiftMonth(cycle.slice(0,7),-1)+"-11",end:cycle};
+    }
+    function selectedLivingCycle(){
+      return viewedCycle||livingCycle(SEOUL_DATE.format(new Date()));
+    }
     function billingCycleBounds(current){
       var cycles=Object.values(effectiveTransactions()).map(itemCycle)
         .concat(Object.values(records.statementChecks||{}).filter(check=>check?.source==="email"&&check.scope==="card"&&
           Number.isSafeInteger(check.checkedAt)&&CARDS.some(card=>card.id!=="living"&&card.id===check.cardId)).map(check=>check.billingCycle))
-        .concat(Object.keys(LIVING_EXPENSE.cycles),current,shiftMonth(current.slice(0,7),1)+"-10")
+        .concat(livingCycles(),current,shiftMonth(current.slice(0,7),1)+"-10")
         .filter(cycle=>/^\d{4}-(0[1-9]|1[0-2])-10$/.test(cycle||"")).sort();
       return {first:cycles[0],last:cycles[cycles.length-1]};
     }
@@ -1466,7 +1477,7 @@ SOFTWARE.
         (fixed?" · 명세서 회차 우선 적용 "+fixed+"건":"");
     }
     function billingPeriod(cardId,cycle){
-      if(cardId==="living") return detailsRef.field0;
+      if(cardId==="living")return livingPeriod(cycle).start+" ~ "+cycle;
       if(cardId==="kbank") return "해지 전 교통비와 환급 기록 · 명세서 전월 출금 기준";
       if(cardId==="tossbank") return "토스뱅크 계좌와 연결된 교통비·용돈 내역";
       if(cardId==="samsung") return "테슬라 할부 · 명세서 결제월 기준";
@@ -1582,36 +1593,65 @@ SOFTWARE.
         return row.billingCycle===BILLING_CYCLE&&legacyLivingVersions[index]===value;
       }catch{return false;}
     }
-    function confirmedLiving(cycle){
+    function livingBudget(){
+      const rule=brief?.livingPlan;
+      return Number.isSafeInteger(rule?.monthly)?rule.monthly:LIVING_EXPENSE.budget;
+    }
+    function livingBasis(cycle){
+      const rule=brief?.livingPlan;
+      return rule?.cycle===cycle&&Number.isSafeInteger(rule.start)?rule.start:livingBudget();
+    }
+    function verifiedLivingSource(){
       const x=brief?.livingSnapshot;
-      if(!cycle||!LIVING_EXPENSE||!x||x.version!==1||x.cycle!==cycle||!Array.isArray(x.rows)||!x.rows.length||
-        x.start!==livingLedger(cycle).basis||!Number.isSafeInteger(x.balance)||x.balance<0||
+      if(!LIVING_EXPENSE||!x||x.version!==1||!validDay(x.cycle)||!x.cycle.endsWith("-10")||
+        !Array.isArray(x.rows)||!x.rows.length||x.start!==livingBasis(x.cycle)||!Number.isSafeInteger(x.balance)||x.balance<0||
         !Number.isSafeInteger(Date.parse(x.through))||Date.parse(x.through)>Date.now()||
-        x.through!==x.rows.at(-1).at)return null;
-      const {start,end}=livingLedger(cycle),groups=new Map();
-      let previous="",total=0,credit=0,refund=0,indirect=false;
+        x.through!==x.rows.at(-1)?.at)return null;
+      // Validate the complete original capture before slicing it. Older captures start on the 10th.
+      const prior=shiftMonth(x.cycle.slice(0,7),-1)+"-10";
+      let previous="",balance=x.start;
       for(const row of x.rows){
         const {at,amount,group,label}=row||{};
         if(typeof at!=="string"||!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:00\+09:00$/.test(at)||
-          !validDay(at.slice(0,10))||at<=previous||at.slice(0,10)<start||at.slice(0,10)>end||
-          !Number.isSafeInteger(amount)||!amount||![label,group].every(s=>typeof s==="string"&&s.length>0&&s.length<=24))return null;
-        previous=at;indirect||=row.indirect===true;
+          !validDay(at.slice(0,10))||at<=previous||at.slice(0,10)<prior||at.slice(0,10)>x.cycle||
+          !Number.isSafeInteger(amount)||!amount||![label,group].every(s=>typeof s==="string"&&s.length>0&&s.length<=24)||
+          (amount>0)!==(group==="입금"||group==="취소"))return null;
+        previous=at;
+        balance+=amount;
+        if(!Number.isSafeInteger(balance))return null;
+      }
+      if(x.rows[0].at.startsWith(prior)&&x.through.startsWith(x.cycle))return null;
+      return balance===x.balance?x:null;
+    }
+    function confirmedLiving(cycle,source=verifiedLivingSource()){
+      if(!cycle||!source)return null;
+      const rows=source.rows.filter(r=>livingCycle(r.at.slice(0,10))===cycle);
+      if(!rows.length)return null;
+      const groups=new Map(),through=rows.at(-1).at;
+      let total=0,credit=0,refund=0,indirect=false;
+      for(const row of rows){
+        const {amount,group}=row;
+        indirect||=row.indirect===true;
         if(amount<0){
-          if(group==="취소"||group==="입금")return null;
           total-=amount;groups.set(group,(groups.get(group)||0)-amount);
         }else if(group==="취소")refund+=amount;
-        else if(group==="입금")credit+=amount;
-        else return null;
+        else credit+=amount;
       }
-      if(![total,credit,refund].every(Number.isSafeInteger)||x.start+credit+refund-total!==x.balance)return null;
-      return {...x,total,credit,refund,net:total-refund,groups,indirect};
+      if(![total,credit,refund].every(Number.isSafeInteger))return null;
+      const boundary=source.cycle!==cycle;
+      return {cycle,rows,through,boundary,total,credit,refund,net:total-refund,groups,indirect,
+        balance:through===source.through?source.balance:null};
+    }
+    function livingChartSource(ledger,proof){
+      return proof?.boundary&&ledger.recorded?null:proof;
     }
     function livingBalance(x,cycle){
       const a=accounts?.living,b=a?.balance;
       if(!a?.balanceConflict&&Number.isSafeInteger(b?.value)&&b.value>=0&&Number.isSafeInteger(b.at)&&
-        b.at>Date.parse(x.through)+59999&&b.at<=Date.now()&&SEOUL_DATE.format(new Date(b.at))<=cycle.slice(0,7)+"-09"){
+        b.at>Date.parse(x.through)+59999&&b.at<=Date.now()&&SEOUL_DATE.format(new Date(b.at))<=cycle){
         return {amount:b.value,date:SEOUL_DATE.format(new Date(b.at)).slice(5).replace("-","/")+" 앱 확인",source:"통장 잔액 · 앱 수신"};
       }
+      if(!Number.isSafeInteger(x.balance))return null;
       return {amount:x.balance,date:x.through.slice(5,10).replace("-","/")+" 거래 후",source:"통장 잔액 · 캡처"};
     }
     // A verified snapshot and entered rows can overlap. Never sum the two.
@@ -1652,14 +1692,17 @@ SOFTWARE.
       return {slices,total,excluded,refund,unassigned};
     }
     function spendingPanel(host,ledger,proof){
+      const captured=proof;
+      proof=livingChartSource(ledger,proof);
       const data=spendingMix(ledger,proof),box=make("section","spending");
       const note=(s,css="")=>box.append(make("p",css,s));
       box.append(make("h3","","생활비 지출 구성"));host.append(box);
       note(ledger.start+" ~ "+ledger.end+" · 월 기준 "+won(ledger.budget));
+      if(captured&&!proof)note("10일 캡처 "+captured.rows.length+"건은 분석에서 별도 표시 · 중복 합산 제외");
       if(!data)note("확인된 지출 자료가 없습니다.");
       else{
         const {slices,total,excluded,refund,unassigned}=data;
-        note(proof?proof.through.slice(0,10)+"까지 확인 · 별도 등록 내역 제외":"등록한 지출 기준");
+        note(proof?proof.through.slice(0,10)+"까지 캡처 기준 · 별도 등록 내역 제외":"등록한 지출 기준");
         if(total){
           const colors=["#167b75","#315aa9","#d38829","#8154aa","#c5546c","#398cb8","#75903e","#ad6036","#616f87"];
           const split=make("div","split"),wheel=make("div","wheel"),hub=make("div","hub","지출 합계"),list=make("ul");
@@ -1688,12 +1731,12 @@ SOFTWARE.
     function livingEvidence(host,x,expand){
       const box=make("section","living-proof");
       const stamp=s=>s.slice(5,10).replace("-","/")+" "+s.slice(11,16);
-      box.append(make("strong","","자료 확인 잔액 "+won(x.balance)),make("small","",stamp(x.through)+" 거래 후 · 캡처 기준"));
+      if(Number.isSafeInteger(x.balance))box.append(make("strong","","자료 확인 잔액 "+won(x.balance)),make("small","",stamp(x.through)+" 거래 후 · 캡처 기준"));
       point(box,"총출금",won(x.total),"이체·정산 포함");
       point(box,"추가 입금",won(x.credit));
       point(box,"취소 입금",won(x.refund));
       point(box,"순출금",signedWon(x.net),"총출금 − 취소 입금");
-      box.append(make("small","","이월 "+won(x.start)+" + 입금·취소 "+won(x.credit+x.refund)+" − 출금 "+won(x.total)+" = "+won(x.balance)));
+      box.append(make("small","",x.boundary?"10일 확인분만 표시 · 별도 등록 내역과 합산하지 않습니다.":"회차에 해당하는 확인 내역만 집계합니다. 잔액은 마지막 증빙 기준입니다."));
       if(expand){
         box.append(make("h3","detail-title","용도별 출금 · 취소 반영 전"));
         for(const [name,n] of [...x.groups].sort((a,b)=>b[1]-a[1]))point(box,name,won(n));
@@ -1710,33 +1753,65 @@ SOFTWARE.
       box.append(make("small","","읽기 전용 · 앱 수신액과 등록 내역은 합산하지 않습니다."));
       host.append(box);
     }
-    function livingLedger(cycle){
-      var ledger=LIVING_EXPENSE.cycles[cycle];
-      var opening=Math.max(0,Number(ledger?.openingUsed)||0);
-      const rule=brief?.livingPlan;
-      const start=shiftMonth(cycle.slice(0,7),-1)+"-10",end=cycle.slice(0,7)+"-09";
-      const budget=Number.isSafeInteger(rule?.monthly)?rule.monthly:LIVING_EXPENSE.budget;
-      const basis=rule?.cycle===cycle&&Number.isSafeInteger(rule.start)?rule.start:budget;
-      const seen=new Set(),flows={deposit:null,transfer:null,refund:null};
-      var entries=(ledger?.entries||[]).map(function(item,index){
-        if(!item||item.confirmed===false||item.pending||item.status&&item.status!=="confirmed"||item.deleted||item.dashboardDeleted)return null;
-        if(item.id&&seen.has(item.id))return null;
-        if(item.id)seen.add(item.id);
-        if(item.kind&&item.kind!=="expense"){
-          if(Object.hasOwn(flows,item.kind)&&Number.isSafeInteger(item.amount))flows[item.kind]=(flows[item.kind]??0)+item.amount;
-          return null;
-        }
-        var row=editableLedgerRow("living-"+cycle+"-"+index,"living",{
-          cardId:"living",billingCycle:cycle,date:item.date,merchant:item.memo,amount:item.amount
+    function livingRowDay(date,source){
+      if(validDay(date))return date;
+      const md=/^(\d{1,2})[.\/-](\d{1,2})$/.exec(date);
+      if(!md)return null;
+      // Legacy MM.DD entries belong to the original end month or the preceding month.
+      for(const delta of [0,-1]){
+        const month=shiftMonth(source.slice(0,7),delta);
+        const day=month+"-"+month2(md[2]);
+        if(Number(md[1])===Number(month.slice(5))&&validDay(day))return day;
+      }
+      return null;
+    }
+    function livingRows(){
+      const result=[],seen=new Set();
+      for(const [source,ledger] of Object.entries(LIVING_EXPENSE.cycles)){
+        if(!validDay(source)||!source.endsWith("-10")||!Array.isArray(ledger?.entries))continue;
+        ledger.entries.forEach((item,index)=>{
+          if(!item)return;
+          if(item.id&&seen.has(item.id))return;
+          if(item.id)seen.add(item.id);
+          // The stored edit and local hide flag always use the original key and billingCycle.
+          const key="living-"+source+"-"+index;
+          const row=editableLedgerRow(key,"living",{
+            cardId:"living",billingCycle:source,date:item.date,merchant:item.memo,amount:item.amount
+          });
+          if(item.confirmed===false||item.pending||item.status&&item.status!=="confirmed"||item.deleted||item.dashboardDeleted||
+            row.deleted||row.dashboardDeleted||row.pending||row.confirmed===false||!["approved","confirmed"].includes(row.status))return;
+          const day=livingRowDay(row.paymentDate||row.date,source);
+          const cycle=livingCycle(day);
+          if(!cycle)return;
+          if(item.kind&&item.kind!=="expense"){
+            if(Number.isSafeInteger(item.amount))result.push({cycle,kind:item.kind,amount:item.amount});
+            return;
+          }
+          Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
+          if(!livingHidden(row)&&billedAmount(row)>0)result.push({cycle,entry:row});
         });
-        return Object.assign(row,{memo:row.detail||row.merchant,category:item.category});
-      }).filter(item=>item&&!livingHidden(item)&&!item.dashboardDeleted&&billedAmount(item)>0);
-      var itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
-      
+      }
+      return result;
+    }
+    function livingCycles(rows=livingRows(),source=verifiedLivingSource()){
+      return [...new Set([...Object.keys(LIVING_EXPENSE.cycles),selectedLivingCycle(),
+        ...rows.map(r=>r.cycle),...(source?.rows||[]).map(r=>livingCycle(r.at.slice(0,10)))])].sort();
+    }
+    function livingLedger(cycle,rows=livingRows()){
+      const ledger=LIVING_EXPENSE.cycles[cycle];
+      const opening=Math.max(0,Number(ledger?.openingUsed)||0);
+      const {start,end}=livingPeriod(cycle),budget=livingBudget(),basis=livingBasis(cycle);
+      const entries=[],flows={deposit:null,transfer:null,refund:null};
+      for(const r of rows){
+        if(r.cycle!==cycle)continue;
+        if(r.entry)entries.push(r.entry);
+        else if(Object.hasOwn(flows,r.kind))flows[r.kind]=(flows[r.kind]??0)+r.amount;
+      }
+      const itemized=entries.reduce((sum,item)=>sum+billedAmount(item),0);
       for(const k of Object.keys(flows))if(Number.isSafeInteger(ledger?.[k]))flows[k]=ledger[k];
-      var used=opening+itemized;
+      const used=opening+itemized;
       const recorded=opening>0||entries.length>0||ledger?.complete===true;
-      const remaining=recorded?basis-used+(Number(ledger.balanceOffset)||0):null;
+      const remaining=recorded&&ledger?basis-used+(Number(ledger?.balanceOffset)||0):null;
       return {recorded,opening,entries,itemized,used:recorded?used:null,balance:remaining,basis,budget,start,end,flows};
     }
     function foreignPending(item){
@@ -2355,12 +2430,14 @@ SOFTWARE.
     window.ownerBalances=value=>{
       if(!financeAllowed())return;
       accounts=value;renderSummary();
-      const panel=document.querySelector('[data-card-id="living"]'),snapshot=confirmedLiving(activeCycle);
+      const panel=document.querySelector('[data-card-id="living"]'),cycle=selectedLivingCycle(),snapshot=confirmedLiving(cycle);
       if(panel&&snapshot){
-        const last=livingBalance(snapshot,activeCycle);
-        panel.querySelector(".card-value strong").textContent=money(last.amount);
-        panel.querySelector(".card-name small").textContent=last.source;
-        panel.querySelector(".card-hint").textContent="이월 "+money(snapshot.start)+" · "+last.date;
+        const last=livingBalance(snapshot,cycle);
+        if(last){
+          panel.querySelector(".card-value strong").textContent=money(last.amount);
+          panel.querySelector(".card-name small").textContent=last.source;
+          panel.querySelector(".card-hint").textContent=livingHint(cycle,last.date);
+        }
       }
       const box=document.getElementById("living-observed");box.replaceChildren();
       const a=value?.living;
@@ -2723,6 +2800,10 @@ SOFTWARE.
     function makeLivingExpenseRow(date,memo,amount){
       var li=make("li"); li.append(make("time","",date||""),make("span","",expenseMemo(memo)||"생활비"),make("strong",amount<0?"credit":"",signedWon(amount))); return li;
     }
+    function livingHint(cycle,note){
+      const {start,end}=livingPeriod(cycle);
+      return start.slice(5).replace("-","/")+" ~ "+end.slice(5).replace("-","/")+" · "+note;
+    }
     function renderList(){
       if(!financeAllowed())return;
       var host=document.getElementById("card-list"); var openIds=new Set(Array.from(host.querySelectorAll("details[open]")).map(function(node){return node.dataset.cardId;})); host.replaceChildren();
@@ -2731,9 +2812,10 @@ SOFTWARE.
       ["naver","hyundai_mom","hyundai_mine","samsung","shinhan","living"].map(id=>CARDS.find(c=>c.id===id)).forEach(function(card){
         var details=make("details",card.installment?"finance-card installment-card":"finance-card"); details.dataset.cardId=card.id; if(openIds.has(card.id)) details.open=true;
         var summary=document.createElement("summary"); var name=make("span","card-name"); name.append(make("small","",card.company),make("strong","",card.id==="hyundai_mine"?"현대 MM (톰 삭스)":card.name));
-        const view=card.id==="living"?null:cycleView(card,activeCycle);
-        var amount=view?view.due:cardPaymentDue(card), value=make("span","card-value");
-        var due=make("strong","",(view?view.known:hasBillingAmount(card.id,activeCycle))?signedWon(amount):"—");
+        const cycle=card.id==="living"?selectedLivingCycle():activeCycle;
+        const view=card.id==="living"?null:cycleView(card,cycle);
+        var amount=view?view.due:cardPaymentDue(card,cycle), value=make("span","card-value");
+        var due=make("strong","",(view?view.known:hasBillingAmount(card.id,cycle))?signedWon(amount):"—");
         var check=checks.find(item=>item.scope==="card"&&item.cardId===card.id&&item.cycle===activeCycle);
         var amountLine=check?make("span","statement-due"):value;
         if(check){
@@ -2743,13 +2825,15 @@ SOFTWARE.
         amountLine.append(due);
         var note=card.note||card.point||"";
         if(card.id==="living"){
-          const l=livingLedger(activeCycle),x=confirmedLiving(activeCycle);
-          note="시작 기준 "+money(l.basis)+(l.recorded?" · 확인 지출":" · 자료 대기");
-          if(x){
-            const last=livingBalance(x,activeCycle);
+          const l=livingLedger(cycle),x=confirmedLiving(cycle),last=x&&livingBalance(x,cycle);
+          note=livingHint(cycle,l.recorded?"등록 지출":"자료 대기");
+          if(last){
             due.textContent=money(last.amount);
-            note="이월 "+money(l.basis)+" · "+last.date;
+            note=livingHint(cycle,last.date);
             name.querySelector("small").textContent=last.source;
+          }else if(x&&!l.recorded){
+            due.textContent=money(x.total);
+            note=livingHint(cycle,"캡처 출금");
           }
         }
         var spend=card.id==="naver"?naverBenefitSpend(month):card.id==="shinhan"?shinhanPerformance(activeCycle).total:0;
@@ -2761,7 +2845,7 @@ SOFTWARE.
         }
         if(billingItems(card.id,activeCycle).some(foreignPending)) note="원화 미확정 · "+note;
         if(card.installment) note=(card.note?card.note+" · ":"")+card.installment.paid+"/"+card.installment.total+"회";
-        const detail=detailsFor(card);
+        const detail=detailsFor(card,cycle);
         if(view){
           summary.classList.add("bill-summary");
           const mom=card.id==="hyundai_mom",mm=card.id==="hyundai_mine",installment=card.id==="samsung";
@@ -3112,45 +3196,50 @@ SOFTWARE.
     }
     function renderLivingAnalysis(){
       if(!financeAllowed())return;
-      var host=document.getElementById("living-analysis"), budget=livingLedger(activeCycle).budget;
+      const selectedCycle=selectedLivingCycle(),rows=livingRows(),source=verifiedLivingSource();
+      var host=document.getElementById("living-analysis"),budget=livingBudget();
       var table=make("table","living-table"), head=make("thead"), names=make("tr"), body=make("tbody");
       ["종료월","확인 지출","예산 잔여(추정)"].forEach(function(name){
         var cell=make("th","",name); cell.scope="col"; names.append(cell);
       });
-      head.append(names); table.append(make("caption","","결제월별 생활비 · 월 "+won(budget)+" 예산"),head,body);
-      var cycles=[...new Set([...Object.keys(LIVING_EXPENSE.cycles),activeCycle])].sort();
+      head.append(names); table.append(make("caption","","종료월별 등록 내역 · 월 "+won(budget)+" 예산"),head,body);
+      const cycles=livingCycles(rows,source);
       cycles.forEach(function(cycle){
-        var ledger=livingLedger(cycle), row=make("tr",cycle===activeCycle?"selected-cycle":"");
+        var ledger=livingLedger(cycle,rows), row=make("tr",cycle===selectedCycle?"selected-cycle":"");
         var label=make("th","",cycle.slice(0,4)+"년 "+Number(cycle.slice(5,7))+"월"); label.scope="row";
-        var amount=make("td","",ledger.recorded?won(ledger.used):"미등록");
+        const capture=confirmedLiving(cycle,source);
+        var amount=make("td","",ledger.recorded?won(ledger.used):"장부 미등록");
+        if(capture)amount.append(make("small","","캡처 "+capture.rows.length+"건 별도"));
         if(ledger.recorded&&ledger.flows.refund>0)amount.append(make("small","","환불 별도"));
         if(ledger.recorded){
           var percent=ledger.used/ledger.basis*100;
           amount.append(livingMeter(percent),make("small","","예산의 "+Math.round(percent)+"%"));
-          var previous=livingLedger(shiftMonth(cycle.slice(0,7),-1)+"-10");
+          var previous=livingLedger(shiftMonth(cycle.slice(0,7),-1)+"-10",rows);
           if(previous.recorded){
             var change=ledger.used-previous.used;
             amount.append(make("small","",change===0?"전월 등록액과 동일":"전월 대비 "+won(change)+(change>0?" 증가":" 감소")));
           }
         }
-        row.append(label,amount,make("td",ledger.balance<0?"over-budget":"",ledger.recorded?signedWon(ledger.balance):"—"));
+        row.append(label,amount,make("td",ledger.balance<0?"over-budget":"",Number.isFinite(ledger.balance)?signedWon(ledger.balance):"—"));
         body.append(row);
       });
-      var selected=livingLedger(activeCycle);
-      const proof=confirmedLiving(activeCycle),expanded=host.querySelector(".living-rows[open]")?.dataset.cycle===activeCycle;
-      host.replaceChildren(table,make("p","detail-title","매월 10일~다음 달 9일 · 예산 잔여(추정)와 통장 잔액은 별도로 표시합니다. 입금·이체는 소비에서 제외합니다."),
-        make("h3","detail-title",billingLabel(activeCycle)+" 결제분 · 항목별 사용액"));
+      var selected=livingLedger(selectedCycle,rows);
+      const proof=confirmedLiving(selectedCycle,source),expanded=host.querySelector(".living-rows[open]")?.dataset.cycle===selectedCycle;
+      const registeredOpen=host.querySelector(".registered-rows[open]")?.dataset.cycle===selectedCycle;
+      host.replaceChildren(table,make("p","detail-title","매월 11일~다음 달 10일(포함) · 예산 잔여(추정)와 통장 잔액은 별도로 표시합니다. 입금·이체는 소비에서 제외합니다."),
+        make("h3","detail-title",billingPeriod("living",selectedCycle)+" · 등록 항목별 사용액"));
       if(proof){
         const section=make("div","living-capture");
         section.append(make("h3","detail-title",selected.start+" ~ "+selected.end+" · 확인 내역"));
         livingEvidence(section,proof,true);
-        const list=section.querySelector(".living-rows");list.dataset.cycle=activeCycle;list.open=expanded;
+        const list=section.querySelector(".living-rows");list.dataset.cycle=selectedCycle;list.open=expanded;
         host.prepend(section);
-        table.querySelector("caption").textContent="별도 등록 내역 · 캡처 합산 제외";
+        table.querySelector("caption").textContent+=" · 캡처 합산 제외";
         if(!selected.recorded)host.lastChild.remove();
       }
       if(selected.entries.length||selected.opening){
         const fold=make("details","registered-rows"),entries=make("ul","transactions");
+        fold.dataset.cycle=selectedCycle;fold.open=registeredOpen;
         fold.append(make("summary","","별도 등록 내역 보기"));
         if(selected.opening)entries.append(makeLivingExpenseRow("이전","이전에 등록한 사용 합계",selected.opening));
         selected.entries.forEach(entry=>entries.append(transactionRow(entry)));
@@ -3158,7 +3247,7 @@ SOFTWARE.
       }
       if(!selected.entries.length){
         if(proof&&!selected.recorded)return;
-        host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 결제월에 등록된 생활비 내역이 없습니다."));
+        host.append(make("p","detail-title",selected.opening?"기존 합계 "+won(selected.opening)+"의 세부 내역이 없습니다.":"이 기간에 등록된 생활비 내역이 없습니다."));
         return;
       }
       var byCategory=new Map(), list=make("ul","living-category");
@@ -3360,7 +3449,8 @@ SOFTWARE.
       var bounds=billingCycleBounds(current);
       var next=shiftMonth(activeCycle.slice(0,7),offset)+"-10";
       if(next<bounds.first||next>bounds.last) return;
-      viewedCycle=next===current?null:next;
+      // On the 10th an explicit choice can still inspect the next living period.
+      viewedCycle=next===current&&next===livingCycle(SEOUL_DATE.format(new Date()))?null:next;
       renderBillingView(latestReference());
     }
     function renderAll(){
