@@ -1601,27 +1601,40 @@ SOFTWARE.
       const rule=brief?.livingPlan;
       return rule?.cycle===cycle&&Number.isSafeInteger(rule.start)?rule.start:livingBudget();
     }
+    function splitExpense(r){
+      if(r.group!=="혼합"||!r.label?.startsWith("약"))return null;
+      const parts=r.label.slice(1).split("|").map(s=>s.split(":"));
+      if(parts.length!==2||parts.some(p=>p.length!==2||!/^([가-힣·]{1,10})$/.test(p[0])||!/[가-힣]/.test(p[0])||!/^[1-9]\d{0,8}$/.test(p[1]))||
+        parts[0][0]===parts[1][0]||parts.reduce((n,p)=>n+Number(p[1]),0)!==-r.amount)return null;
+      return parts.map(([group,value])=>[group,Number(value)]);
+    }
     function verifiedLivingSource(){
       const x=brief?.livingSnapshot;
-      if(!LIVING_EXPENSE||!x||x.version!==1||!validDay(x.cycle)||!x.cycle.endsWith("-10")||
+      const observed=x?.version===2;
+      if(!LIVING_EXPENSE||!x||(!observed&&x.version!==1)||!validDay(x.cycle)||!x.cycle.endsWith("-10")||
         !Array.isArray(x.rows)||!x.rows.length||x.start!==livingBasis(x.cycle)||!Number.isSafeInteger(x.balance)||x.balance<0||
-        !Number.isSafeInteger(Date.parse(x.through))||Date.parse(x.through)>Date.now()||
-        x.through!==x.rows.at(-1)?.at)return null;
+        (observed?(typeof x.through!=="string"||!validDay(x.through.slice(0,10))||
+          !/^T([01][0-9]|2[0-3]):[0-5][0-9]\+09:00$/.test(x.through.slice(10))||Date.parse(x.through)>Date.now()||
+          x.through.slice(0,10)!==x.rows.at(-1)?.at?.slice?.(0,10)||Date.parse(x.rows.at(-1)?.at)>Date.parse(x.through)+59999):
+          (!Number.isSafeInteger(Date.parse(x.through))||Date.parse(x.through)>Date.now()||x.through!==x.rows.at(-1)?.at)))return null;
       // Validate the complete original capture before slicing it. Older captures start on the 10th.
       const prior=shiftMonth(x.cycle.slice(0,7),-1)+"-10";
       let previous="",balance=x.start;
       for(const row of x.rows){
         const {at,amount,group,label}=row||{};
-        if(typeof at!=="string"||!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:00\+09:00$/.test(at)||
+        if(typeof at!=="string"||(!(observed&&validDay(at))&&
+          (!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):[0-5]\d:00\+09:00$/.test(at)||Date.parse(at)>Date.now()))||
           !validDay(at.slice(0,10))||at<=previous||at.slice(0,10)<prior||at.slice(0,10)>x.cycle||
           !Number.isSafeInteger(amount)||!amount||![label,group].every(s=>typeof s==="string"&&s.length>0&&s.length<=24)||
           (amount>0)!==(group==="입금"||group==="취소"))return null;
+        if(observed&&group==="혼합"&&label.startsWith("약")&&!splitExpense(row))return null;
         previous=at;
         balance+=amount;
         if(!Number.isSafeInteger(balance))return null;
       }
       if(x.rows[0].at.startsWith(prior)&&x.through.startsWith(x.cycle))return null;
-      return balance===x.balance?x:null;
+      if(!observed)return balance===x.balance?x:null;
+      return {...x,observed:true,difference:x.balance-balance};
     }
     function confirmedLiving(cycle,source=verifiedLivingSource()){
       if(!cycle||!source)return null;
@@ -1633,14 +1646,16 @@ SOFTWARE.
         const {amount,group}=row;
         indirect||=row.indirect===true;
         if(amount<0){
-          total-=amount;groups.set(group,(groups.get(group)||0)-amount);
+          total-=amount;
+          for(const [name,value] of splitExpense(row)||[[group,-amount]])groups.set(name,(groups.get(name)||0)+value);
         }else if(group==="취소")refund+=amount;
         else credit+=amount;
       }
       if(![total,credit,refund].every(Number.isSafeInteger))return null;
       const boundary=source.cycle!==cycle;
       return {cycle,rows,through,boundary,total,credit,refund,net:total-refund,groups,indirect,
-        balance:through===source.through?source.balance:null};
+        observed:!!source.observed,reportedAt:source.observed?source.through:null,difference:!boundary?source.difference:null,
+        balance:through===source.rows.at(-1).at?source.balance:null};
     }
     function livingChartSource(ledger,proof){
       return proof?.boundary&&ledger.recorded?null:proof;
@@ -1648,16 +1663,17 @@ SOFTWARE.
     function livingBalance(x,cycle){
       const a=accounts?.living,b=a?.balance;
       if(!a?.balanceConflict&&Number.isSafeInteger(b?.value)&&b.value>=0&&Number.isSafeInteger(b.at)&&
-        b.at>Date.parse(x.through)+59999&&b.at<=Date.now()&&SEOUL_DATE.format(new Date(b.at))<=cycle){
+        b.at>Date.parse(x.reportedAt||x.through)+59999&&b.at<=Date.now()&&SEOUL_DATE.format(new Date(b.at))<=cycle){
         return {amount:b.value,date:SEOUL_DATE.format(new Date(b.at)).slice(5).replace("-","/")+" 앱 확인",source:"통장 잔액 · 앱 수신"};
       }
       if(!Number.isSafeInteger(x.balance))return null;
-      return {amount:x.balance,date:x.through.slice(5,10).replace("-","/")+" 거래 후",source:"통장 잔액 · 캡처"};
+      return {amount:x.balance,date:x.through.slice(5,10).replace("-","/")+(x.observed?" 본인 확인":" 거래 후"),
+        source:x.observed?"통장 잔액 · 앱 확인":"통장 잔액 · 캡처"};
     }
     // A verified snapshot and entered rows can overlap. Never sum the two.
     function spendingMix(ledger,proof){
       const groups=new Map(),credits=new Map();
-      const skip=new Set(["이체","내부이체","계좌이체","저축","적금","카드대금","카드결제대금","카드대금납부","정산"]);
+      const skip=new Set(["이체","내부이체","계좌이체","생활비이체","용돈보전","송금","저축","적금","카드대금","카드결제대금","카드대금납부","정산"]);
       let excluded=0,refund=0,unassigned=0;
       const clean=v=>typeof v==="string"?v.trim().replace(/\s/g,""):"";
       function add(category,value){
@@ -1668,7 +1684,10 @@ SOFTWARE.
       }
       if(proof){
         for(const r of proof.rows){
-          if(r.amount<0)add(r.group,-r.amount);
+          if(r.amount<0){
+            if(["오입금 반환","착오송금 반환","용돈 보전","생활비 이체","송금"].includes(r.label)){excluded-=r.amount;continue}
+            for(const [name,value] of splitExpense(r)||[[r.group,-r.amount]])add(name,value);
+          }
           else if(r.group==="취소"){
             // Only explicit refund categories affect a slice. No transaction matching by price.
             const key=/^(철도|기차|교통)취소입금$/.test(clean(r.label))?"교통":null;
@@ -1679,7 +1698,11 @@ SOFTWARE.
       }else{
         if(!ledger.recorded)return null;
         if(ledger.opening)add("",ledger.opening);
-        for(const r of ledger.entries)add(r.category,billedAmount(r));
+        for(const r of ledger.entries){
+          const memo=clean(r.memo);
+          if(["생활비이체","용돈보전","송금","오입금반환"].includes(memo))excluded+=billedAmount(r);
+          else add(r.category,billedAmount(r));
+        }
       }
       for(const [key,value] of credits){
         const gross=groups.get(key)||0;
@@ -1703,7 +1726,8 @@ SOFTWARE.
       if(!data)note(ledger.held?"집계 가능한 지출이 없습니다.":"확인된 지출 자료가 없습니다.");
       else{
         const {slices,total,excluded,refund,unassigned}=data;
-        note(proof?proof.through.slice(0,10)+"까지 캡처 기준 · 별도 등록 내역 제외":"등록한 지출 기준");
+        note(proof?proof.through.slice(0,10)+"까지 확인분 · 별도 등록 내역 제외":"등록한 지출 기준");
+        if(proof?.rows.some(splitExpense))note("혼합 결제의 용도별 금액은 본인 추정입니다. 총액은 한 번만 반영했습니다.");
         if(total){
           const colors=["#167b75","#315aa9","#d38829","#8154aa","#c5546c","#398cb8","#75903e","#ad6036","#616f87"];
           const split=make("div","split"),wheel=make("div","wheel"),hub=make("div","hub","지출 합계"),list=make("ul");
@@ -1721,7 +1745,7 @@ SOFTWARE.
           wheel.style.background="conic-gradient("+stops.join(",")+")";
         }else note("확인 지출 "+won(0));
         const basis=[];
-        if(excluded)basis.push("정산·이체 등 제외 "+won(excluded));
+        if(excluded)basis.push("정산·반환·이체 등 제외 "+won(excluded));
         if(refund)basis.push("확인된 교통 취소 입금 "+won(refund)+" 차감");
         if(unassigned)basis.push("분류 미확인 취소 입금 "+won(unassigned)+" 별도");
         if(!proof&&ledger.flows.refund)basis.push("별도 환불 기록은 연결 미확인으로 차감 보류");
@@ -1731,8 +1755,12 @@ SOFTWARE.
     }
     function livingEvidence(host,x,expand){
       const box=make("section","living-proof");
-      const stamp=s=>s.slice(5,10).replace("-","/")+" "+s.slice(11,16);
-      if(Number.isSafeInteger(x.balance))box.append(make("strong","","자료 확인 잔액 "+won(x.balance)),make("small","",stamp(x.through)+" 거래 후 · 캡처 기준"));
+      const stamp=s=>s.slice(5,10).replace("-","/")+" "+(s.length===10?"시각 미확인":s.slice(11,16));
+      if(Number.isSafeInteger(x.balance))box.append(make("strong","","자료 확인 잔액 "+won(x.balance)),make("small","",x.observed?x.through.slice(0,10)+" · 본인 앱 확인":stamp(x.through)+" 거래 후 · 캡처 기준"));
+      if(x.observed&&Number.isSafeInteger(x.balance)&&x.difference){
+        box.append(make("small","","자료 전체 계산 잔액 "+won(x.balance-x.difference)+" · 실측 차이 "+
+          (x.difference>0?"+":"")+signedWon(x.difference)+" · 원인 미확인, 내역 추가 없음"));
+      }
       point(box,"총출금",won(x.total),"이체·정산 포함");
       point(box,"추가 입금",won(x.credit));
       point(box,"취소 입금",won(x.refund));
@@ -1740,12 +1768,16 @@ SOFTWARE.
       box.append(make("small","",x.boundary?"10일 확인분만 표시 · 별도 등록 내역과 합산하지 않습니다.":"회차에 해당하는 확인 내역만 집계합니다. 잔액은 마지막 증빙 기준입니다."));
       if(expand){
         box.append(make("h3","detail-title","용도별 출금 · 취소 반영 전"));
+        if(x.rows.some(splitExpense))box.append(make("small","","혼합 결제는 추정 배분 · 실제 출금은 한 건입니다."));
         for(const [name,n] of [...x.groups].sort((a,b)=>b[1]-a[1]))point(box,name,won(n));
         const list=make("details","living-rows");
         list.append(make("summary","","확인 내역 "+x.rows.length+"건"));
         for(const r of [...x.rows].reverse()){
           const line=make("div","living-line");
-          line.append(make("time","",stamp(r.at)+(r.indirect?"*":"")),make("span","",r.group==="용도 미확인"?r.label+" · 용도 미확인":r.label),make("b","",(r.amount>0?"+":"")+signedWon(r.amount)));
+          const split=splitExpense(r);
+          const label=split?"추정 · "+split.map(([k,n])=>k+" 약 "+won(n)).join(" / "):
+            r.label==="오입금 반환"?r.group+" · "+r.label+" (소비 제외)":r.label;
+          line.append(make("time","",stamp(r.at)+(r.indirect?"*":"")),make("span","",r.group==="용도 미확인"?label+" · 용도 미확인":label),make("b","",(r.amount>0?"+":"")+signedWon(r.amount)));
           list.append(line);
         }
         if(x.indirect)list.append(make("small","","* 이어지는 화면의 순서와 거래 후 잔액으로 날짜 확인"));
@@ -3228,7 +3260,7 @@ SOFTWARE.
         const capture=confirmedLiving(cycle,source);
         var amount=make("td","",ledger.recorded?won(ledger.used):ledger.held?"—":"장부 미등록");
         if(ledger.held)amount.append(make("small","","확인 보류 "+ledger.held+"건 제외"));
-        if(capture)amount.append(make("small","","캡처 "+capture.rows.length+"건 별도"));
+        if(capture)amount.append(make("small","",(capture.observed?"확인분 ":"캡처 ")+capture.rows.length+"건 별도"));
         if(ledger.recorded&&ledger.flows.refund>0)amount.append(make("small","","환불 별도"));
         if(ledger.recorded){
           if(Number.isFinite(ledger.basis)&&ledger.basis>0){
@@ -3255,7 +3287,7 @@ SOFTWARE.
         livingEvidence(section,proof,true);
         const list=section.querySelector(".living-rows");list.dataset.cycle=selectedCycle;list.open=expanded;
         host.prepend(section);
-        table.querySelector("caption").textContent+=" · 캡처 합산 제외";
+        table.querySelector("caption").textContent+=" · 확인분 합산 제외";
         if(!selected.recorded)host.lastChild.remove();
       }
       if(selected.entries.length||selected.opening){
@@ -4446,12 +4478,12 @@ SOFTWARE.
       if(account.balance?.source==="card"||account.review||tied||pending){
         const note=document.createElement("p");note.className="detail-title";
         note.textContent=[account.balance?.source==="card"?"체크카드 알림 기준":"",
-          tied||pending?time.format(latest)+" 수신":account.review?"이전 입금 확인 필요":""].filter(Boolean).join(" · ");
+          tied||pending?time.format(latest)+" 수신":account.review?"확인 대기 내역 있음":""].filter(Boolean).join(" · ");
         host.append(note);
       }
     }
     const hint=document.createElement("p");hint.className="detail-title";
-    hint.textContent="알림 수신 기준으로 지연될 수 있습니다. 입금은 예산·소득에 더하지 않습니다.";
+    hint.textContent="알림 수신 기준으로 지연될 수 있습니다. 입금은 예산·소득에 더하지 않습니다. 생활비 카드 알림은 확인 잔액만 갱신합니다. 이체·보전은 지출로 합산하지 않습니다.";
     host.append(hint);
     host.hidden=false;
   }
